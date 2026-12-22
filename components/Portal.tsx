@@ -66,7 +66,7 @@ export default function Portal({ courses, done = () => location.reload() }: { co
               </div>}
             </div>))}</div>}
           <hr />
-          <a className="l1 in" href="#insight" onClick={() => setMenu(false)} aria-current={view === 'insight' ? 'page' : undefined}><Bulb />인사이트</a>
+          <a className="l1 in" href="#insight" onClick={() => { setMenu(false); setTrend(null); }} aria-current={view === 'insight' ? 'page' : undefined}><Bulb />인사이트</a>
         </nav>
         <hr />
         <button className="out" onClick={logout}>로그아웃</button>

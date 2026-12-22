@@ -23,9 +23,9 @@ export default function WeekPage({ get, store, course, week }: { get: Get; store
       {err ? <section className="card full"><p className="big">{err}</p></section> : !data ? <section className="card full"><p className="note" role="status">불러오는 중입니다.</p></section> : (
         <div className="grid">
           {data.sheet ? <><Hist h={data.sheet.hist} mark={pick(data.sheet.lines, q)?.total ?? null} box={chart} /><Totals s={data.sheet} talk={data.failTalk} /></> : <section className="card full"><p className="big">답안을 채점하고 있습니다</p><p className="note">채점이 끝나면 전체 성적표가 이곳에 표시됩니다.</p></section>}
-          {data.best && <section className="card full"><div className="with"><h2>최고답안</h2>{data.best.talk && <Talk small>{data.best.talk}</Talk>}</div><ul className="files">{data.best.rows.map((f, i) => (
+          {data.best && <section className="card full"><h2>최고답안</h2><ul className="files">{data.best.rows.map((f, i) => (
             <li key={i}><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.800" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true"><path d="M4 1.500h6.500L14 5v11.500H4zM7 8.500h4M7 12h4" /></svg><span>{f.kind} <small>{f.who}</small></span>
-              {f.file ? <a className="dl" href={`/api/file?id=${f.file}`} download aria-label={`${f.kind} 최고답안 다운로드`}>다운로드</a> : <em>준비 중</em>}</li>))}</ul></section>}
+              {f.file ? <a className="dl" href={`/api/file?id=${f.file}`} download aria-label={`${f.kind} 최고답안 다운로드`}>다운로드</a> : <em>준비 중</em>}</li>))}</ul>{data.best.talk && <Talk small>{data.best.talk}</Talk>}</section>}
           {data.sheet && <List s={data.sheet} q={q} setQ={setQ} toChart={() => chart.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })} />}
         </div>)}
     </>
@@ -57,9 +57,9 @@ function Totals({ s, talk }: { s: Sheet; talk: string }) {
   const cols = [...s.stats, s.total];
   const row = (name: string, v: (x: Stat) => string, tone?: string) => <tr className={tone}><th scope="row">{name}</th>{cols.map((c) => <td key={c.no}>{v(c)}</td>)}</tr>;
   return (
-    <section className="card half"><div className="with"><h2>점수집계</h2>{talk && <Talk small>{talk}</Talk>}</div><div className="scroll"><table className="sumt num">
+    <section className="card half"><h2>점수집계</h2><div className="scroll"><table className="sumt num">
       <thead><tr><td />{cols.map((c) => <th key={c.no} scope="col">{c.no ? `문제${c.no}` : '합계'}</th>)}</tr></thead>
-      <tbody>{row('배점', (c) => (c.max ? String(c.max) : '–'))}{row('최고점', (c) => f1(c.top), 'top')}{row('평균점', (c) => f1(c.avg))}{row('과락률', (c) => (c.fail == null ? '–' : `${Math.round(c.fail * 100)}%`), 'fail')}</tbody></table></div></section>
+      <tbody>{row('배점', (c) => (c.max ? String(c.max) : '–'))}{row('최고점', (c) => f1(c.top), 'top')}{row('평균점', (c) => f1(c.avg))}{row('과락률', (c) => (c.fail == null ? '–' : `${Math.round(c.fail * 100)}%`), 'fail')}</tbody></table></div>{talk && <Talk small>{talk}</Talk>}</section>
   );
 }
 

@@ -38,7 +38,7 @@ export default function Login({ done = () => location.reload(), hint, face = '/p
         <Kakao />
         {hint && <p className="note hint">{hint}</p>}
       </form>
-      <div className="toast" role="status">{ok && <p><svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="11" fill="#34c759" /><path d="M6 11.500l3.500 3.500L16 8" fill="none" stroke="#fff" strokeWidth="2.400" strokeLinecap="round" strokeLinejoin="round" /></svg>승인되었습니다</p>}</div>
+      <div className="toast" role="status">{ok && <p><svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="11" fill="#007aff" /><path d="M6 11.500l3.500 3.500L16 8" fill="none" stroke="#fff" strokeWidth="2.400" strokeLinecap="round" strokeLinejoin="round" /></svg>승인되었습니다</p>}</div>
     </main>
   );
 }

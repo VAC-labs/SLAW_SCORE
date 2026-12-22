@@ -1,14 +1,13 @@
 import { findFile } from '../../../lib/data.ts';
 import { download } from '../../../lib/onedrive.ts';
-import { currentStudent } from '../../../lib/session.ts';
+import { signedIn } from '../../../lib/session.ts';
 
 export const maxDuration = 60;
 
 export async function GET(req: Request) {
   try {
-    const student = await currentStudent();
-    if (!student) return new Response('로그인이 필요합니다.', { status: 401 });
-    const f = await findFile(student, new URL(req.url).searchParams.get('id') ?? '');
+    if (!(await signedIn())) return new Response('로그인이 필요합니다.', { status: 401 });
+    const f = await findFile(new URL(req.url).searchParams.get('id') ?? '');
     if (!f) return new Response('받을 수 없는 자료입니다.', { status: 404 });
     const r = await download(f.item);
     if (!r.ok || !r.body) throw new Error(`OneDrive 다운로드 오류 ${r.status}`);

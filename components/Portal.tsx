@@ -62,7 +62,7 @@ export default function Portal({ courses, done = () => location.reload() }: { co
               <button className="l2" aria-expanded={open === c.key} onClick={() => setOpen(open === c.key ? '' : c.key)}>{c.name}<Chev /></button>
               {open === c.key && <div className="sub">
                 {c.weeks.map((w) => <a key={w.week} className="l3" href={`#${c.key}-${w.week}`} onClick={() => setMenu(false)} aria-current={view !== 'insight' && view.c === c.key && view.w === w.week ? 'page' : undefined}>{w.week}주차{!w.scored && <em>채점 중</em>}</a>)}
-                {!c.weeks.length && <p className="note none">{c.enrolled ? '개강 후 주차가 열립니다.' : '수강 중인 과정이 아닙니다.'}</p>}
+                {!c.weeks.length && <p className="note none">개강 후 주차가 열립니다.</p>}
               </div>}
             </div>))}</div>}
           <a className="l1 in" href="#insight" onClick={() => setMenu(false)} aria-current={view === 'insight' ? 'page' : undefined}><Bulb />인사이트</a>

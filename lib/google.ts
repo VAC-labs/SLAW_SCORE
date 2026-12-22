@@ -1,5 +1,5 @@
 import { createSign } from 'node:crypto';
-import { COURSES, parseRoster, parseScores, parseSettings, type Grid, type Row } from './core.ts';
+import { COURSES, parseScores, parseSettings, type Grid, type Row } from './core.ts';
 import { cached, env, ext } from './http.ts';
 
 const token = cached(50 * 60_000, async () => {
@@ -26,15 +26,16 @@ async function tabs(id: string, names: string[]): Promise<Grid[]> {
   return j.valueRanges.map((v) => v.values ?? []);
 }
 
-export const loadRoster = cached(60_000, async () => {
-  const [pw, set] = await tabs(env('ROSTER_SHEET_ID'), ['비밀번호', '공개설정']);
-  return { students: parseRoster(pw), settings: parseSettings(set) };
+/** 공개설정 탭은 첨삭현황 시트에 둔다. 따로 두려면 SETTINGS_SHEET_ID 를 넣는다. */
+export const loadSettings = cached(60_000, async () => {
+  const [set] = await tabs(process.env.SETTINGS_SHEET_ID || env('SCORE_SHEET_ID'), ['공개설정']);
+  return parseSettings(set);
 });
 
 /** 공개된 주차 시트만 읽는다. 강사료가 있는 '집계' 등 다른 시트는 요청하지 않는다. */
 export const loadScores = cached(60_000, async () => {
   const id = env('SCORE_SHEET_ID');
-  const [{ settings }, meta] = await Promise.all([loadRoster(), get<{ sheets: { properties: { title: string } }[] }>(id, '?fields=sheets.properties.title')]);
+  const [settings, meta] = await Promise.all([loadSettings(), get<{ sheets: { properties: { title: string } }[] }>(id, '?fields=sheets.properties.title')]);
   const exist = new Set(meta.sheets.map((s) => s.properties.title));
   const want = settings.filter((s) => s.score).map((s) => ({ k: `${s.course}-${s.week}`, tab: COURSES.find((c) => c.key === s.course)!.tab(s.week) })).filter((w) => exist.has(w.tab));
   const grids = await tabs(id, want.map((w) => w.tab));

@@ -1,25 +1,24 @@
-import { COURSES, KINDS, buildSheet, buildTrend, type FileItem, type Point, type Setting, type Sheet, type Student } from './core.ts';
-import { loadRoster, loadScores } from './google.ts';
+import { COURSES, KINDS, buildSheet, buildTrend, type FileItem, type Point, type Setting, type Sheet } from './core.ts';
+import { loadSettings, loadScores } from './google.ts';
 import { listFiles, type DriveFile } from './onedrive.ts';
 
-export type MenuCourse = { key: string; name: string; enrolled: boolean; weeks: { week: number; scored: boolean }[] };
+export type MenuCourse = { key: string; name: string; weeks: { week: number; scored: boolean }[] };
 export type WeekView = { sheet: Sheet | null; files: FileItem[] };
 export type Trend = { key: string; name: string; points: Point[] };
 
 const inWeek = (f: DriveFile, s: Setting) => f.course === s.course && f.week === s.week;
 const sum = (a: number[]) => a.reduce((x, y) => x + y, 0);
 
-export async function loadMenu(student: Student): Promise<MenuCourse[]> {
-  const [{ settings }, scores] = await Promise.all([loadRoster(), loadScores()]);
-  return COURSES.map((c) => {
-    const enrolled = student.courses.includes(c.key);
-    return { key: c.key, name: c.name, enrolled, weeks: enrolled ? settings.filter((s) => s.course === c.key).map((s) => ({ week: s.week, scored: !!scores.get(`${c.key}-${s.week}`)?.length })) : [] };
-  });
+export async function loadMenu(): Promise<MenuCourse[]> {
+  const [settings, scores] = await Promise.all([loadSettings(), loadScores()]);
+  return COURSES.map((c) => ({
+    key: c.key, name: c.name,
+    weeks: settings.filter((s) => s.course === c.key).map((s) => ({ week: s.week, scored: !!scores.get(`${c.key}-${s.week}`)?.length })),
+  }));
 }
 
-export async function loadWeek(student: Student, course: string, week: number): Promise<WeekView | null> {
-  if (!student.courses.includes(course)) return null;
-  const [{ settings }, scores, files] = await Promise.all([loadRoster(), loadScores(), listFiles().catch((e) => { console.error(e); return null; })]);
+export async function loadWeek(course: string, week: number): Promise<WeekView | null> {
+  const [settings, scores, files] = await Promise.all([loadSettings(), loadScores(), listFiles().catch((e) => { console.error(e); return null; })]);
   const s = settings.find((x) => x.course === course && x.week === week);
   if (!s) return null;
   const rows = scores.get(`${course}-${week}`);
@@ -35,10 +34,10 @@ export async function loadWeek(student: Student, course: string, week: number): 
   };
 }
 
-/** 수강 과정 가운데 해당 아이디의 답안이 있는 과정만 돌려준다. */
-export async function loadTrends(student: Student, query: string): Promise<Trend[]> {
-  const [{ settings }, scores] = await Promise.all([loadRoster(), loadScores()]);
-  return COURSES.filter((c) => student.courses.includes(c.key)).flatMap((c) => {
+/** 해당 아이디의 답안이 있는 과정만 돌려준다. */
+export async function loadTrends(query: string): Promise<Trend[]> {
+  const [settings, scores] = await Promise.all([loadSettings(), loadScores()]);
+  return COURSES.flatMap((c) => {
     const weeks = settings.filter((s) => s.course === c.key && s.score).flatMap((s) => {
       const rows = scores.get(`${c.key}-${s.week}`);
       return rows?.length ? [{ week: s.week, full: sum(s.points), rows }] : [];
@@ -48,10 +47,10 @@ export async function loadTrends(student: Student, query: string): Promise<Trend
   });
 }
 
-/** 수강 과정이고 공개로 표시된 자료일 때만 파일을 돌려준다. */
-export async function findFile(student: Student, id: string) {
-  const [{ settings }, files] = await Promise.all([loadRoster(), listFiles()]);
+/** 공개로 표시된 자료일 때만 파일을 돌려준다. */
+export async function findFile(id: string) {
+  const [settings, files] = await Promise.all([loadSettings(), listFiles()]);
   const f = files.find((x) => x.id === id);
-  if (!f || !student.courses.includes(f.course)) return null;
+  if (!f) return null;
   return settings.some((s) => inWeek(f, s) && s.open.includes(f.kind)) ? f : null;
 }

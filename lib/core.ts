@@ -30,25 +30,6 @@ function table(grid: Grid, need: string[]) {
   return { head, col: (n: string) => head.indexOf(key(n)), rows: grid.slice(at + 1) };
 }
 
-export type Student = { pw: string; courses: string[] };
-
-/** '비밀번호' 탭. 같은 비밀번호가 여러 줄이면 과정을 합친다. */
-export function parseRoster(grid: Grid): Student[] {
-  const t = table(grid, ['비밀번호', '과정']);
-  if (!t) throw new Error('비밀번호 탭의 머리글을 찾지 못했습니다.');
-  const p = t.col('비밀번호'), s = t.col('과정');
-  const map = new Map<string, Set<string>>();
-  for (const r of t.rows) {
-    const pw = typeof r[p] === 'number' ? String(r[p]).padStart(6, '0') : text(r[p]);
-    if (!/^\d{6}$/.test(pw)) continue;
-    const names = text(r[s]).split(/[,\n]/).map(key);
-    const set = map.get(pw) ?? new Set<string>();
-    COURSES.forEach((x) => { if (names.includes(key(x.name))) set.add(x.key); });
-    map.set(pw, set);
-  }
-  return [...map].map(([pw, c]) => ({ pw, courses: [...c] }));
-}
-
 export type Setting = { course: string; week: number; points: number[]; score: boolean; open: Kind[] };
 const yes = (v: Cell) => v === true || ['o', '○', 'ㅇ', 'y', 'yes', 'true', '공개'].includes(text(v).toLowerCase());
 

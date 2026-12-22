@@ -1,15 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { buildSheet, buildTrend, code6, parseFileName, parseRoster, parseScores, parseSettings, type Row } from '../lib/core.ts';
+import { buildSheet, buildTrend, code6, parseFileName, parseScores, parseSettings, type Row } from '../lib/core.ts';
 
 const row = (id: string, code: string, total: number, how = '온라인'): Row => ({ id, code, how, total, q: [total] });
 
 test('고유번호의 앞자리 0을 복원하고 순번은 무시한다', () => {
   assert.equal(code6(12345), '012345'); assert.equal(code6('012345'), '012345'); assert.equal(code6(91), ''); assert.equal(code6('91'), '');
-});
-test('비밀번호: 숫자 저장, 중복 합치기, 잘못된 값 제외', () => {
-  assert.deepEqual(parseRoster([['비밀번호', '과정', '메모'], [48213, 'GS 1기'], ['048213', '문제풀이 총론, GS 2기'], ['12345', 'GS 1기'], ['730596', '']]),
-    [{ pw: '048213', courses: ['gs1', 'mc', 'gs2'] }, { pw: '730596', courses: [] }]);
 });
 test('공개설정: O 표시만 공개', () => {
   const [s] = parseSettings([['과정', '주차', '배점1', '배점2', '성적', '문제', '예시답안'], ['GS 1기', 9, 20, 25, 'O', 'O', ''], ['없는 과정', 1, 1, 1, 'O', '', '']]);

@@ -1,5 +1,6 @@
 import { createSign } from 'node:crypto';
-import { COURSES, parseScores, type Grid, type Row } from './core.ts';
+import { COURSES, parseBestAnswer, parseScores, type Grid, type Row } from './core.ts';
+import { mac } from './crypto.ts';
 import { SCHEDULE } from './schedule.ts';
 import { cached, env, ext } from './http.ts';
 
@@ -7,21 +8,23 @@ const token = cached(50 * 60_000, async () => {
   const acc = JSON.parse(env('GOOGLE_SERVICE_ACCOUNT_JSON')) as { client_email: string; private_key: string };
   const b = (o: object) => Buffer.from(JSON.stringify(o)).toString('base64url');
   const now = Math.floor(Date.now() / 1000), aud = 'https://oauth2.googleapis.com/token';
-  const head = `${b({ alg: 'RS256', typ: 'JWT' })}.${b({ iss: acc.client_email, scope: 'https://www.googleapis.com/auth/spreadsheets.readonly', aud, iat: now, exp: now + 3600 })}`;
+  const head = `${b({ alg: 'RS256', typ: 'JWT' })}.${b({ iss: acc.client_email, scope: 'https://www.googleapis.com/auth/spreadsheets.readonly https://www.googleapis.com/auth/drive.readonly', aud, iat: now, exp: now + 3600 })}`;
   const sig = createSign('RSA-SHA256').update(head).sign(acc.private_key.replace(/\\n/g, '\n'), 'base64url');
   const r = await fetch(ext(aud), { method: 'POST', body: new URLSearchParams({ grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion: `${head}.${sig}` }), cache: 'no-store' });
   if (!r.ok) throw new Error(`구글 인증 오류 ${r.status}`);
   return ((await r.json()) as { access_token: string }).access_token;
 });
 
-async function get<T>(id: string, path: string): Promise<T> {
-  const r = await fetch(ext(`https://sheets.googleapis.com/v4/spreadsheets/${id}${path}`), { headers: { Authorization: `Bearer ${await token()}` }, cache: 'no-store' });
+const call = async (url: string) => fetch(ext(url), { headers: { Authorization: `Bearer ${await token()}` }, cache: 'no-store' });
+async function json<T>(what: string, url: string): Promise<T> {
+  const r = await call(url);
   if (!r.ok) {
     const e = ((await r.json().catch(() => null)) as { error?: { status?: string; details?: { reason?: string }[] } } | null)?.error;
-    throw new Error(`구글시트 오류 ${r.status} ${e?.details?.find((d) => d.reason)?.reason ?? e?.status ?? ''}`.trim());
+    throw new Error(`${what} 오류 ${r.status} ${e?.details?.find((d) => d.reason)?.reason ?? e?.status ?? ''}`.trim());
   }
   return r.json() as Promise<T>;
 }
+const get = <T,>(id: string, path: string) => json<T>('구글시트', `https://sheets.googleapis.com/v4/spreadsheets/${id}${path}`);
 async function tabs(id: string, names: string[]): Promise<Grid[]> {
   if (!names.length) return [];
   const q = new URLSearchParams({ valueRenderOption: 'UNFORMATTED_VALUE' });
@@ -41,3 +44,27 @@ export const loadScores = cached(60_000, async () => {
   grids.forEach((g, i) => { try { out.set(want[i].k, parseScores(g)); } catch (e) { console.error(want[i].tab, e); } });
   return out;
 });
+
+export type DriveFile = { id: string; item: string; course: string; week: number; label: string; saveAs: string };
+const DRIVE = 'https://www.googleapis.com/drive/v3/files';
+
+/** 서비스 계정에 공유된 폴더에서 최고답안을 찾는다. 첨삭현황 시트와 소유자가 같은 파일만 쓴다. */
+export const listBest = cached(5 * 60_000, async (): Promise<DriveFile[]> => {
+  const { owners } = await json<{ owners?: { emailAddress: string }[] }>('구글드라이브', `${DRIVE}/${env('SCORE_SHEET_ID')}?fields=owners(emailAddress)`);
+  const owner = owners?.[0]?.emailAddress;
+  if (!owner) throw new Error('구글드라이브 오류 NO_OWNER');
+  const out: DriveFile[] = [];
+  let page = '';
+  do {
+    const q = new URLSearchParams({ q: `name contains '최고답안' and mimeType = 'application/pdf' and trashed = false and '${owner.replace(/'/g, "\\'")}' in owners`, fields: 'nextPageToken,files(id,name)', pageSize: '200' });
+    if (page) q.set('pageToken', page);
+    const j = await json<{ files: { id: string; name: string }[]; nextPageToken?: string }>('구글드라이브', `${DRIVE}?${q}`);
+    for (const f of j.files) {
+      const p = parseBestAnswer(f.name);
+      if (p) out.push({ ...p, item: f.id, id: mac('file', f.id).slice(0, 16) });
+    }
+    page = j.nextPageToken ?? '';
+  } while (page);
+  return out;
+});
+export const download = (item: string) => call(`${DRIVE}/${encodeURIComponent(item)}?alt=media`);

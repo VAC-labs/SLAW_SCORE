@@ -1,4 +1,4 @@
-import { loadScores } from '../../../lib/google.ts';
+import { listBest, loadScores } from '../../../lib/google.ts';
 
 export const dynamic = 'force-dynamic';
 
@@ -14,7 +14,9 @@ export async function GET() {
     GOOGLE_SERVICE_ACCOUNT_JSON: check('GOOGLE_SERVICE_ACCOUNT_JSON', key, 'JSON 전체가 아님'),
   };
   if (out.SCORE_SHEET_ID === '정상' && out.GOOGLE_SERVICE_ACCOUNT_JSON === '정상') {
-    try { out['구글시트 연결'] = `정상, 성적 ${(await loadScores()).size}개 주차`; } catch (x) { console.error(x); out['구글시트 연결'] = /^구글[가-힣 ]+오류 \d+( [A-Z_]+)?$/.test((x as Error).message) ? (x as Error).message : '실패'; }
+    const why = (x: unknown) => { console.error(x); const m = (x as Error).message; return /^구글[가-힣]+ 오류 \d+( [A-Z_]+)?$/.test(m) ? m : '실패'; };
+    try { out['구글시트 연결'] = `정상, 성적 ${(await loadScores()).size}개 주차`; } catch (x) { out['구글시트 연결'] = why(x); }
+    try { out['구글드라이브 연결'] = `정상, 최고답안 ${(await listBest()).length}개`; } catch (x) { out['구글드라이브 연결'] = why(x); }
   }
   return Response.json(out, { headers: { 'Cache-Control': 'no-store' } });
 }

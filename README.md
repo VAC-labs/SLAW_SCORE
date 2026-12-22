@@ -14,7 +14,7 @@
 |---|---|
 | 점수 | 첨삭현황 구글시트의 `GS 1-N`, `문총N`, `GS 2-N`, `GS 3-N` 시트. 총점이 0보다 큰 행만 사용 |
 | 공개 여부, 배점 | `lib/schedule.ts` |
-| 수업자료 | OneDrive `{ONEDRIVE_ROOT}/{과정}` 폴더의 `[과정] N주차(종류).pdf` |
+| 최고답안 | 구글드라이브. 서비스 계정에 공유된 폴더에서 `[과정] N주차(최고답안_전체).pdf` 형식의 파일을 찾아 주차당 최대 2개 |
 
 - 매주 공개: `lib/schedule.ts`에서 해당 주차 줄만 고쳐 main에 푸시하면 자동 배포된다.
 - 시트는 1분, 자료 목록은 5분 동안 캐시한다.
@@ -24,18 +24,13 @@
 |---|---|
 | `SITE_PASSWORD` | 로그인 번호. 숫자 6자리. 바꾸면 재배포가 필요하고 기존 로그인은 풀린다 |
 | `SESSION_SECRET` | 32자 이상 무작위 문자열 |
-| `GOOGLE_SERVICE_ACCOUNT_JSON` | 구글 서비스 계정 키 JSON 전체. 첨삭현황 시트를 이 계정에 뷰어로 공유 |
+| `GOOGLE_SERVICE_ACCOUNT_JSON` | 구글 서비스 계정 키 JSON 전체. 첨삭현황 시트와 첨삭답안 폴더를 이 계정에 뷰어로 공유. Google Sheets API와 Drive API 사용 설정 |
 | `SCORE_SHEET_ID` | 첨삭현황 구글시트 주소의 `/d/`와 `/edit` 사이 문자열 |
-| `MS_CLIENT_ID`, `MS_CLIENT_SECRET` | Microsoft Entra 앱 등록 값. 리디렉션 URI는 `https://{사이트}/api/onedrive/callback` |
-| `ONEDRIVE_DRIVE_ID`, `ONEDRIVE_ROOT` | 드라이브 ID, 과정 폴더들의 상위 경로 |
-| `KV_REST_API_URL`, `KV_REST_API_TOKEN` | Vercel Storage에서 Upstash Redis를 연결하면 자동 등록. OneDrive 연결 정보 보관용 |
-
-배포 뒤 `/api/onedrive/connect`를 한 번 열어 OneDrive 주인 계정으로 로그인한다. 다른 계정으로는 연결되지 않는다.
 
 ## 보안
 - 로그인 시도 횟수 제한은 두지 않는다(2026-12-22 결정)
 - 세션은 서명된 쿠키로 12시간. 로그인하면 모든 과정을 볼 수 있다
-- 자료는 서버가 공개 여부를 확인한 뒤 전달하고, 파일명의 학생 고유번호는 지운다
+- 자료는 서버가 성적 공개 여부를 확인한 뒤 전달하고, 파일명의 학생 고유번호는 지운다
 
 ## 개발
 `npm install`, `npm run dev`, `npm test`

@@ -43,8 +43,8 @@ aside .out{margin-top:auto;color:var(--link);font-weight:600}
 .hist{display:flex;align-items:flex-end;gap:7px;height:186px;margin-top:8px}.hist div{flex:1;text-align:center;font-size:13px;color:var(--text);white-space:nowrap}.hist i{display:block;border-radius:7px 7px 0 0;background:var(--blue)}
 table{width:100%;border-collapse:collapse}
 .sumt{margin-top:10px;text-align:center;white-space:nowrap}.sumt th{font-size:14px;font-weight:600;color:var(--text)}.sumt td,.sumt th{height:38px;padding:0 6px}.sumt tbody tr{border-top:1px solid var(--line)}.sumt tbody th{text-align:left}.sumt td:last-child{font-weight:750;border-left:1px solid var(--line)}
-.files{list-style:none;margin-top:6px;columns:2;column-gap:40px}.files li{display:flex;align-items:center;gap:12px;min-height:54px;break-inside:avoid;border-bottom:1px solid var(--line)}
-.files svg{flex:none;width:30px;height:30px;padding:6px;border-radius:8px;color:#fff}.files span{flex:1;font-weight:550}.files em{font-style:normal;color:var(--text);font-size:14px}
+.files{list-style:none;margin-top:6px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:40px}.files li{display:flex;align-items:center;gap:12px;min-height:54px}
+.files svg{flex:none;width:30px;height:30px;padding:6px;border-radius:8px;color:#fff;background:var(--blue)}.files span{flex:1;font-weight:550}.files em{font-style:normal;color:var(--text);font-size:14px}
 .dl{flex:none;min-height:44px;display:flex;align-items:center;font-weight:650;color:var(--link)}
 .lh{display:flex;justify-content:space-between;align-items:center;gap:12px}.lh input,.find input{background:var(--fill);border:0;border-radius:12px;height:44px;padding:0 14px;font-size:16px;width:220px}
 ::placeholder{color:var(--text);opacity:1}
@@ -63,6 +63,6 @@ table{width:100%;border-collapse:collapse}
 .mbar button{width:44px;height:44px;display:grid;place-items:center;color:var(--link);padding:0}
 aside{position:fixed;z-index:5;left:0;width:min(300px,84vw);visibility:hidden;translate:-100% 0;transition:translate .25s,visibility .25s}
 .open aside{translate:0 0;visibility:visible}.open .shade{display:block;position:fixed;inset:0;z-index:4;background:#0006}.view{padding-top:22px}}
-@media(max-width:600px){.head h1{font-size:28px}.grid{gap:12px}.card{padding:18px}.hist{gap:4px}.stat b{font-size:28px}.files{columns:1}.lh input{width:160px}.list{min-width:0}.list td,.list th{padding:0 9px}}
+@media(max-width:600px){.head h1{font-size:28px}.grid{gap:12px}.card{padding:18px}.hist{gap:4px}.stat b{font-size:28px}.files{grid-template-columns:minmax(0,1fr)}.files li+li{border-top:1px solid var(--line)}.lh input{width:160px}.list{min-width:0}.list td,.list th{padding:0 9px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 @media print{aside,.mbar,.lh input,.files{display:none}.app{display:block}.card{break-inside:auto}}

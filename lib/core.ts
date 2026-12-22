@@ -3,15 +3,12 @@ export type Cell = string | number | boolean | null | undefined;
 export type Grid = Cell[][];
 
 export const COURSES = [
-  { key: 'gs1', name: 'GS 1기', tab: (w: number) => `GS 1-${w}`, folder: 'GS 1기' },
-  { key: 'mc', name: '문제풀이 총론', tab: (w: number) => `문총${w}`, folder: '문제풀이 총론' },
-  { key: 'gs2', name: 'GS 2기', tab: (w: number) => `GS 2-${w}`, folder: 'GS 2기' },
-  { key: 'gs3', name: 'GS 3기', tab: (w: number) => `GS 3-${w}`, folder: 'GS 3기' },
+  { key: 'gs1', name: 'GS 1기', tab: (w: number) => `GS 1-${w}` },
+  { key: 'mc', name: '문제풀이 총론', tab: (w: number) => `문총${w}` },
+  { key: 'gs2', name: 'GS 2기', tab: (w: number) => `GS 2-${w}` },
+  { key: 'gs3', name: 'GS 3기', tab: (w: number) => `GS 3-${w}` },
 ] as const;
 export type Course = (typeof COURSES)[number];
-
-export const KINDS = ['문제', '배포자료', '문제해설 및 배점표', '예시답안', '채점평', '최고답안', '보충자료'] as const;
-export type Kind = (typeof KINDS)[number];
 
 const text = (v: Cell) => (v == null ? '' : String(v)).normalize('NFC').trim();
 const key = (v: Cell) => text(v).replace(/[\s_]/g, '');
@@ -30,7 +27,7 @@ function table(grid: Grid, need: string[]) {
   return { head, col: (n: string) => head.indexOf(key(n)), rows: grid.slice(at + 1) };
 }
 
-export type Setting = { course: Course['key']; week: number; points: number[]; score: boolean; open: readonly Kind[] };
+export type Setting = { course: Course['key']; week: number; points: number[]; score: boolean };
 export type Row = { id: string; code: string; how: string; total: number; q: number[] };
 
 /** 주차 시트. 총점이 0보다 큰 행만 채점된 답안으로 본다. 열 순서는 시트마다 달라 머리글로 찾는다. */
@@ -50,7 +47,7 @@ export function parseScores(grid: Grid): Row[] {
   });
 }
 
-export type FileItem = { id: string; kind: Kind; label: string } | { id: null; kind: Kind; label: string; note: string };
+export type FileItem = { id: string; label: string };
 export type Stat = { no: number; max: number; top: number; avg: number; fail: number | null };
 export type Line = Row & { rank: number; first: boolean };
 export type Sheet = { n: number; online: number; offline: number; stats: Stat[]; total: Stat; lines: Line[]; hist: { lo: number; step: number; bins: number[] } };
@@ -101,14 +98,17 @@ export function buildTrend(weeks: { week: number; full: number; rows: Row[] }[],
   });
 }
 
-/** 파일명 "[GS 1기] 9주차(최고답안_실강_123456).pdf" 해석. 학생 고유번호는 표시 이름에서 지운다. */
-export function parseFileName(name: string): { course: string; week: number; kind: Kind; label: string; saveAs: string } | null {
-  const m = /^\[(.+?)\]\s*(\d+)주차\s*\((.+)\)\.pdf$/i.exec(name.normalize('NFC'));
-  if (!m) return null;
-  const course = COURSES.find((c) => key(c.name) === key(m[1]));
-  const [head, ...rest] = m[3].split('_');
-  const kind = KINDS.find((k) => key(k) === key(head));
-  if (!course || !kind) return null;
-  const sub = rest.map((x) => x.replace(/(?<!\d)\d{6}(?!\d)/g, '').trim()).filter(Boolean).join(' ');
-  return { course: course.key, week: +m[2], kind, label: sub ? `${kind} (${sub})` : kind, saveAs: `[${course.name}] ${m[2]}주차(${sub ? `${kind}_${sub}` : kind}).pdf` };
+/** "[GS 1기] 9주차(최고답안_실강_123456).pdf" 형식만 받는다. 학생 고유번호는 표시 이름에서 지운다. */
+export function parseBestAnswer(name: string): { course: string; week: number; label: string; saveAs: string } | null {
+  const m = /^\[(.+?)\]\s*(\d+)주차\s*\(최고답안(?:_(.+))?\)\.pdf$/i.exec(name.normalize('NFC'));
+  const course = m && COURSES.find((c) => key(c.name) === key(m[1]));
+  if (!m || !course) return null;
+  const sub = (m[3] ?? '').split('_').map((x) => x.replace(/(?<!\d)\d{6}(?!\d)/g, '').trim()).filter(Boolean).join(' ');
+  return { course: course.key, week: +m[2], label: sub ? `최고답안 (${sub})` : '최고답안', saveAs: `[${course.name}] ${m[2]}주차(최고답안${sub ? `_${sub}` : ''}).pdf` };
+}
+
+/** 전체, 실강 순으로 최대 2개. */
+export function pickBest<T extends { label: string }>(files: T[]): T[] {
+  const order = (l: string) => (l.includes('실강') ? 1 : 0);
+  return [...files].sort((a, b) => order(a.label) - order(b.label) || a.label.localeCompare(b.label, 'ko')).slice(0, 2);
 }

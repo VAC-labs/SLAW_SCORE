@@ -1,10 +1,9 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { PASS, type Kind, type Sheet, type Stat } from '../lib/core';
+import { PASS, type Sheet, type Stat } from '../lib/core';
 import type { MenuCourse, WeekView } from '../lib/data';
 
 const f1 = (n: number) => n.toFixed(1);
-const COLOR: Record<Kind, string> = { 문제: 'blue', 배포자료: 'green', '문제해설 및 배점표': 'orange', 예시답안: 'indigo', 채점평: 'pink', 최고답안: 'red', 보충자료: 'teal' };
 type Get = <T>(url: string) => Promise<T>;
 
 export default function WeekPage({ get, store, course, week }: { get: Get; store: Map<string, WeekView>; course: MenuCourse; week: number }) {
@@ -22,9 +21,10 @@ export default function WeekPage({ get, store, course, week }: { get: Get; store
       {err ? <section className="card full"><p className="big">{err}</p></section> : !data ? <section className="card full"><p className="note" role="status">불러오는 중입니다.</p></section> : (
         <div className="grid">
           {data.sheet ? <><Hist h={data.sheet.hist} /><Totals s={data.sheet} /></> : <section className="card full"><p className="big">답안을 채점하고 있습니다</p><p className="note">채점이 끝나면 전체 성적표가 이곳에 표시됩니다.</p></section>}
-          <section className="card full"><h2>수업자료</h2><ul className="files">{data.files.map((f, i) => (
-            <li key={i}><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.800" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true" style={{ background: `var(--${COLOR[f.kind]})` }}><path d="M4 1.500h6.500L14 5v11.500H4zM7 8.500h4M7 12h4" /></svg><span>{f.label}</span>
-              {f.id ? <a className="dl" href={`/api/file?id=${f.id}`} download aria-label={`${f.label} 다운로드`}>다운로드</a> : <em>{'note' in f && f.note}</em>}</li>))}</ul></section>
+          {data.files === null && <section className="card full"><h2>수업자료</h2><p className="note">자료를 불러오지 못했습니다. 잠시 후 다시 열어주세요.</p></section>}
+          {!!data.files?.length && <section className="card full"><h2>수업자료</h2><ul className="files">{data.files.map((f) => (
+            <li key={f.id}><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.800" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true"><path d="M4 1.500h6.500L14 5v11.500H4zM7 8.500h4M7 12h4" /></svg><span>{f.label}</span>
+              <a className="dl" href={`/api/file?id=${f.id}`} download aria-label={`${f.label} 다운로드`}>다운로드</a></li>))}</ul></section>}
           {data.sheet && <List s={data.sheet} />}
         </div>)}
     </>

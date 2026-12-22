@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { buildSheet, buildTrend, code6, parseFileName, parseScores, type Row } from '../lib/core.ts';
+import { buildSheet, buildTrend, code6, parseBestAnswer, pickBest, parseScores, type Row } from '../lib/core.ts';
 import { SCHEDULE } from '../lib/schedule.ts';
 
 const row = (id: string, code: string, total: number, how = '온라인'): Row => ({ id, code, how, total, q: [total] });
@@ -32,8 +32,12 @@ test('추이: 한 아이디에 고유번호가 둘이면 고유번호로 잇지 
   const w = [{ week: 1, full: 0, rows: [row('kim', '111111', 5)] }, { week: 2, full: 0, rows: [row('kim', '222222', 6)] }, { week: 3, full: 0, rows: [row('', '111111', 7)] }];
   assert.deepEqual(buildTrend(w, 'kim').map((p) => p.me), [5, 6, null]);
 });
-test('파일명: 고유번호를 지우고 성적 파일은 제외한다', () => {
-  assert.deepEqual(parseFileName('[GS 1기] 9주차(최고답안_실강_123456).pdf'), { course: 'gs1', week: 9, kind: '최고답안', label: '최고답안 (실강)', saveAs: '[GS 1기] 9주차(최고답안_실강).pdf' });
-  assert.equal(parseFileName('[문제풀이_총론] 7주차(보충자료_일단지 판례).pdf')?.label, '보충자료 (일단지 판례)');
-  assert.equal(parseFileName('[GS 1기] 9주차(성적).pdf'), null); assert.equal(parseFileName('[GS 1기] 9주차(예시답안).hwp'), null);
+test('최고답안: 고유번호를 지우고 다른 파일은 받지 않는다', () => {
+  assert.deepEqual(parseBestAnswer('[GS 1기] 9주차(최고답안_실강_123456).pdf'), { course: 'gs1', week: 9, label: '최고답안 (실강)', saveAs: '[GS 1기] 9주차(최고답안_실강).pdf' });
+  assert.equal(parseBestAnswer('[문제풀이_총론] 1주차(최고답안).pdf')?.label, '최고답안');
+  assert.equal(parseBestAnswer('[GS 1기] 9주차(성적).pdf'), null); assert.equal(parseBestAnswer('문제풀이 총론 5주차_123456_첨삭완료.pdf'), null);
+});
+test('최고답안은 전체, 실강 순으로 최대 2개', () => {
+  assert.deepEqual(pickBest(['최고답안 (실강)', '최고답안 (전체2)', '최고답안 (전체1)'].map((label) => ({ label }))).map((x) => x.label), ['최고답안 (전체1)', '최고답안 (전체2)']);
+  assert.deepEqual(pickBest(['최고답안 (실강)', '최고답안 (전체)'].map((label) => ({ label }))).map((x) => x.label), ['최고답안 (전체)', '최고답안 (실강)']);
 });

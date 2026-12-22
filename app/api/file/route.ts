@@ -1,5 +1,5 @@
 import { findFile } from '../../../lib/data.ts';
-import { download } from '../../../lib/onedrive.ts';
+import { download } from '../../../lib/google.ts';
 import { signedIn } from '../../../lib/session.ts';
 
 export const maxDuration = 60;
@@ -10,7 +10,7 @@ export async function GET(req: Request) {
     const f = await findFile(new URL(req.url).searchParams.get('id') ?? '');
     if (!f) return new Response('받을 수 없는 자료입니다.', { status: 404 });
     const r = await download(f.item);
-    if (!r.ok || !r.body) throw new Error(`OneDrive 다운로드 오류 ${r.status}`);
+    if (!r.ok || !r.body) throw new Error(`구글드라이브 다운로드 오류 ${r.status}`);
     const h = new Headers({ 'Content-Type': 'application/pdf', 'Cache-Control': 'private, no-store', 'Content-Disposition': `attachment; filename="download.pdf"; filename*=UTF-8''${encodeURIComponent(f.saveAs)}` });
     const len = r.headers.get('content-length');
     if (len && !r.headers.get('content-encoding')) h.set('Content-Length', len);

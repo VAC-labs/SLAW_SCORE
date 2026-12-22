@@ -16,7 +16,10 @@ const token = cached(50 * 60_000, async () => {
 
 async function get<T>(id: string, path: string): Promise<T> {
   const r = await fetch(ext(`https://sheets.googleapis.com/v4/spreadsheets/${id}${path}`), { headers: { Authorization: `Bearer ${await token()}` }, cache: 'no-store' });
-  if (!r.ok) throw new Error(`구글시트 오류 ${r.status}`);
+  if (!r.ok) {
+    const e = ((await r.json().catch(() => null)) as { error?: { status?: string; details?: { reason?: string }[] } } | null)?.error;
+    throw new Error(`구글시트 오류 ${r.status} ${e?.details?.find((d) => d.reason)?.reason ?? e?.status ?? ''}`.trim());
+  }
   return r.json() as Promise<T>;
 }
 async function tabs(id: string, names: string[]): Promise<Grid[]> {

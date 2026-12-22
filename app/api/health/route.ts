@@ -14,7 +14,7 @@ export async function GET() {
     GOOGLE_SERVICE_ACCOUNT_JSON: check('GOOGLE_SERVICE_ACCOUNT_JSON', key, 'JSON 전체가 아님'),
   };
   if (out.SCORE_SHEET_ID === '정상' && out.GOOGLE_SERVICE_ACCOUNT_JSON === '정상') {
-    try { out['구글시트 연결'] = `정상, 성적 ${(await loadScores()).size}개 주차`; } catch (x) { console.error(x); out['구글시트 연결'] = /^구글[가-힣 ]+오류 \d+$/.test((x as Error).message) ? (x as Error).message : '실패'; }
+    try { out['구글시트 연결'] = `정상, 성적 ${(await loadScores()).size}개 주차`; } catch (x) { console.error(x); out['구글시트 연결'] = /^구글[가-힣 ]+오류 \d+( [A-Z_]+)?$/.test((x as Error).message) ? (x as Error).message : '실패'; }
   }
   return Response.json(out, { headers: { 'Cache-Control': 'no-store' } });
 }

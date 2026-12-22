@@ -13,10 +13,10 @@
 | 내용 | 위치 |
 |---|---|
 | 점수 | 첨삭현황 구글시트의 `GS 1-N`, `문총N`, `GS 2-N`, `GS 3-N` 시트. 총점이 0보다 큰 행만 사용 |
-| 공개 여부, 배점 | 같은 구글시트의 `공개설정` 탭 |
+| 공개 여부, 배점 | `lib/schedule.ts` |
 | 수업자료 | OneDrive `{ONEDRIVE_ROOT}/{과정}` 폴더의 `[과정] N주차(종류).pdf` |
 
-- `공개설정` 탭: `과정 | 주차 | 배점1~5 | 성적 | 문제 | 배포자료 | 문제해설 및 배점표 | 예시답안 | 채점평 | 최고답안 | 보충자료`. `O`를 넣은 항목만 공개된다.
+- 매주 공개: `lib/schedule.ts`에서 해당 주차 줄만 고쳐 main에 푸시하면 자동 배포된다.
 - 시트는 1분, 자료 목록은 5분 동안 캐시한다.
 
 ## 환경변수
@@ -29,7 +29,6 @@
 | `MS_CLIENT_ID`, `MS_CLIENT_SECRET` | Microsoft Entra 앱 등록 값. 리디렉션 URI는 `https://{사이트}/api/onedrive/callback` |
 | `ONEDRIVE_DRIVE_ID`, `ONEDRIVE_ROOT` | 드라이브 ID, 과정 폴더들의 상위 경로 |
 | `KV_REST_API_URL`, `KV_REST_API_TOKEN` | Vercel Storage에서 Upstash Redis를 연결하면 자동 등록. OneDrive 연결 정보 보관용 |
-| `SETTINGS_SHEET_ID` | 선택. `공개설정` 탭을 다른 시트에 둘 때만 |
 
 배포 뒤 `/api/onedrive/connect`를 한 번 열어 OneDrive 주인 계정으로 로그인한다. 다른 계정으로는 연결되지 않는다.
 

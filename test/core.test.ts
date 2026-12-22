@@ -1,15 +1,17 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { buildSheet, buildTrend, code6, parseFileName, parseScores, parseSettings, type Row } from '../lib/core.ts';
+import { buildSheet, buildTrend, code6, parseFileName, parseScores, type Row } from '../lib/core.ts';
+import { SCHEDULE } from '../lib/schedule.ts';
 
 const row = (id: string, code: string, total: number, how = '온라인'): Row => ({ id, code, how, total, q: [total] });
 
 test('고유번호의 앞자리 0을 복원하고 순번은 무시한다', () => {
   assert.equal(code6(12345), '012345'); assert.equal(code6('012345'), '012345'); assert.equal(code6(91), ''); assert.equal(code6('91'), '');
 });
-test('공개설정: O 표시만 공개', () => {
-  const [s] = parseSettings([['과정', '주차', '배점1', '배점2', '성적', '문제', '예시답안'], ['GS 1기', 9, 20, 25, 'O', 'O', ''], ['없는 과정', 1, 1, 1, 'O', '', '']]);
-  assert.deepEqual(s, { course: 'gs1', week: 9, points: [20, 25], score: true, open: ['문제'] });
+test('공개 일정: 주차가 겹치지 않고 배점 합이 과정과 맞는다', () => {
+  const full: Record<string, number> = { gs1: 70, mc: 50 };
+  assert.equal(new Set(SCHEDULE.map((s) => `${s.course}-${s.week}`)).size, SCHEDULE.length);
+  for (const s of SCHEDULE) if (full[s.course]) assert.equal(s.points.reduce((a, b) => a + b, 0), full[s.course], `${s.course}-${s.week}`);
 });
 test('성적 시트: 열 순서가 달라도 읽고 0점은 제외한다', () => {
   const r = parseScores([[], ['', 'GS 0-12 첨삭현황'], ['', '아이디', '고유번호', '제출방법', '첨삭자', '문제 1번', '문제 2번', '총점'], ['', 'a@ka', 3, '온라인', '갑', 10, 5.5, 15.5], ['', 12345, '', '실강', '갑', 1, 2, 3], ['', 'b', '', '온라인', '갑', 0, 0, 0]]);

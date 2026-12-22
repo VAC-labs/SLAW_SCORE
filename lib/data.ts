@@ -1,5 +1,6 @@
 import { COURSES, KINDS, buildSheet, buildTrend, type FileItem, type Point, type Setting, type Sheet } from './core.ts';
-import { loadSettings, loadScores } from './google.ts';
+import { loadScores } from './google.ts';
+import { SCHEDULE } from './schedule.ts';
 import { listFiles, type DriveFile } from './onedrive.ts';
 
 export type MenuCourse = { key: string; name: string; weeks: { week: number; scored: boolean }[] };
@@ -10,16 +11,16 @@ const inWeek = (f: DriveFile, s: Setting) => f.course === s.course && f.week ===
 const sum = (a: number[]) => a.reduce((x, y) => x + y, 0);
 
 export async function loadMenu(): Promise<MenuCourse[]> {
-  const [settings, scores] = await Promise.all([loadSettings(), loadScores()]);
+  const scores = await loadScores();
   return COURSES.map((c) => ({
     key: c.key, name: c.name,
-    weeks: settings.filter((s) => s.course === c.key).map((s) => ({ week: s.week, scored: !!scores.get(`${c.key}-${s.week}`)?.length })),
+    weeks: SCHEDULE.filter((s) => s.course === c.key).map((s) => ({ week: s.week, scored: !!scores.get(`${c.key}-${s.week}`)?.length })),
   }));
 }
 
 export async function loadWeek(course: string, week: number): Promise<WeekView | null> {
-  const [settings, scores, files] = await Promise.all([loadSettings(), loadScores(), listFiles().catch((e) => { console.error(e); return null; })]);
-  const s = settings.find((x) => x.course === course && x.week === week);
+  const [scores, files] = await Promise.all([loadScores(), listFiles().catch((e) => { console.error(e); return null; })]);
+  const s = SCHEDULE.find((x) => x.course === course && x.week === week);
   if (!s) return null;
   const rows = scores.get(`${course}-${week}`);
   return {
@@ -36,9 +37,9 @@ export async function loadWeek(course: string, week: number): Promise<WeekView |
 
 /** 해당 아이디의 답안이 있는 과정만 돌려준다. */
 export async function loadTrends(query: string): Promise<Trend[]> {
-  const [settings, scores] = await Promise.all([loadSettings(), loadScores()]);
+  const scores = await loadScores();
   return COURSES.flatMap((c) => {
-    const weeks = settings.filter((s) => s.course === c.key && s.score).flatMap((s) => {
+    const weeks = SCHEDULE.filter((s) => s.course === c.key && s.score).flatMap((s) => {
       const rows = scores.get(`${c.key}-${s.week}`);
       return rows?.length ? [{ week: s.week, full: sum(s.points), rows }] : [];
     });
@@ -49,8 +50,8 @@ export async function loadTrends(query: string): Promise<Trend[]> {
 
 /** 공개로 표시된 자료일 때만 파일을 돌려준다. */
 export async function findFile(id: string) {
-  const [settings, files] = await Promise.all([loadSettings(), listFiles()]);
+  const files = await listFiles();
   const f = files.find((x) => x.id === id);
   if (!f) return null;
-  return settings.some((s) => inWeek(f, s) && s.open.includes(f.kind)) ? f : null;
+  return SCHEDULE.some((s) => inWeek(f, s) && s.open.includes(f.kind)) ? f : null;
 }

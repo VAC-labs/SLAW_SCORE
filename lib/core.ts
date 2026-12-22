@@ -30,25 +30,7 @@ function table(grid: Grid, need: string[]) {
   return { head, col: (n: string) => head.indexOf(key(n)), rows: grid.slice(at + 1) };
 }
 
-export type Setting = { course: string; week: number; points: number[]; score: boolean; open: Kind[] };
-const yes = (v: Cell) => v === true || ['o', '○', 'ㅇ', 'y', 'yes', 'true', '공개'].includes(text(v).toLowerCase());
-
-/** '공개설정' 탭. 표시(O)가 있는 항목만 공개한다. */
-export function parseSettings(grid: Grid): Setting[] {
-  const t = table(grid, ['과정', '주차', '성적']);
-  if (!t) throw new Error('공개설정 탭의 머리글을 찾지 못했습니다.');
-  const pts = t.head.flatMap((h, i) => (/^배점\d+$/.test(h) ? [i] : []));
-  const out: Setting[] = [];
-  for (const r of t.rows) {
-    const course = COURSES.find((x) => key(x.name) === key(r[t.col('과정')]));
-    const week = parseInt(text(r[t.col('주차')]), 10);
-    if (!course || !(week > 0) || out.some((o) => o.course === course.key && o.week === week)) continue;
-    out.push({ course: course.key, week, points: pts.map((i) => Number(r[i]) || 0), score: yes(r[t.col('성적')]),
-      open: KINDS.filter((k) => t.col(k) >= 0 && yes(r[t.col(k)])) });
-  }
-  return out.sort((a, b) => a.week - b.week);
-}
-
+export type Setting = { course: Course['key']; week: number; points: number[]; score: boolean; open: readonly Kind[] };
 export type Row = { id: string; code: string; how: string; total: number; q: number[] };
 
 /** 주차 시트. 총점이 0보다 큰 행만 채점된 답안으로 본다. 열 순서는 시트마다 달라 머리글로 찾는다. */

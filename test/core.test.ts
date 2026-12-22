@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { buildSheet, buildTrend, code6, parseBestAnswer, pickBest, parseScores, type Row } from '../lib/core.ts';
+import { buildBest, buildSheet, buildTrend, code6, failTalk, parseBestAnswer, pickBest, parseQuestions, parseScores, type Row } from '../lib/core.ts';
 import { SCHEDULE } from '../lib/schedule.ts';
 
 const row = (id: string, code: string, total: number, how = '온라인'): Row => ({ id, code, how, total, q: [total] });
@@ -31,18 +31,31 @@ test('추이: 고유번호만 적힌 주차를 잇고, 이메일 표시와 중�
 });
 test('추이: 과락 문제를 센다', () => {
   const [p] = buildTrend([{ week: 1, points: [20, 10, 20], rows: [{ id: 'a', code: '', how: '', total: 15, q: [7.9, 4, 0] }] }], 'a');
-  assert.deepEqual([p.full, p.asked, p.fails], [50, 3, 2]);
+  assert.deepEqual([p.full, p.top, p.items.filter((x) => x.me < x.max * 0.4).map((x) => x.no)], [50, 15, [1, 3]]);
 });
 test('추이: 한 아이디에 고유번호가 둘이면 고유번호로 잇지 않는다', () => {
   const w = [{ week: 1, points: [], rows: [row('kim', '111111', 5)] }, { week: 2, points: [], rows: [row('kim', '222222', 6)] }, { week: 3, points: [], rows: [row('', '111111', 7)] }];
   assert.deepEqual(buildTrend(w, 'kim').map((p) => p.me), [5, 6, null]);
 });
 test('최고답안: 고유번호를 지우고 다른 파일은 받지 않는다', () => {
-  assert.deepEqual(parseBestAnswer('[GS 1기] 9주차(최고답안_실강_123456).pdf'), { course: 'gs1', week: 9, label: '최고답안 (실강)', saveAs: '[GS 1기] 9주차(최고답안_실강).pdf' });
+  assert.deepEqual(parseBestAnswer('[GS 1기] 9주차(최고답안_실강_123456).pdf'), { course: 'gs1', week: 9, code: '123456', label: '최고답안 (실강)', saveAs: '[GS 1기] 9주차(최고답안_실강).pdf' });
   assert.equal(parseBestAnswer('[문제풀이_총론] 1주차(최고답안).pdf')?.label, '최고답안');
   assert.equal(parseBestAnswer('[GS 1기] 9주차(성적).pdf'), null); assert.equal(parseBestAnswer('문제풀이 총론 5주차_123456_첨삭완료.pdf'), null);
 });
 test('최고답안은 전체, 실강 순으로 최대 2개', () => {
   assert.deepEqual(pickBest(['최고답안 (실강)', '최고답안 (전체2)', '최고답안 (전체1)'].map((label) => ({ label }))).map((x) => x.label), ['최고답안 (전체1)', '최고답안 (전체2)']);
   assert.deepEqual(pickBest(['최고답안 (실강)', '최고답안 (전체)'].map((label) => ({ label }))).map((x) => x.label), ['최고답안 (전체)', '최고답안 (실강)']);
+});
+test('최고답안 말풍선: 그 주차까지의 1등 횟수, 공동 1등', () => {
+  const w = [{ week: 1, rows: [row('a', '', 30), row('', '111111', 20, '실강')] }, { week: 2, rows: [row('A', '', 30), row('b', '111111', 29, '실강')] }, { week: 3, rows: [row('a', '', 9), row('c', '', 9)] }];
+  assert.deepEqual(buildBest(w, 2, [{ id: 'F', label: '최고답안 (실강)', code: '111111' }]), { rows: [{ kind: '전체', who: 'A', file: null }, { kind: '실강', who: '111111', file: 'F' }], talk: '전체 A 님은 2번째 선정이에요. 실강 111111 님은 2번째 선정이에요. 축하해요!' });
+  assert.deepEqual(buildBest(w, 3, []).rows, [{ kind: '전체', who: '공동 1등 2명', file: null }]);
+});
+test('과락률 비교', () => {
+  const w = [{ week: 1, points: [50], rows: [row('a', '', 10), row('b', '', 30)] }, { week: 2, points: [50], rows: [row('a', '', 30), row('b', '', 30)] }];
+  assert.equal(failTalk('GS 1기', w, 1), 'GS 1기 2개 주차의 평균 과락률은 25%예요. 이번엔 50%로 25%p 높았어요.');
+});
+test('문제DB: 출제된 줄만 읽는다', () => {
+  const g = [['', '문제', '출제점수', '대분류', '소분류', '문제유형', '출제회차', '출제번호', '소물음번호'], ['', '질문', 10, '물건별평가', '부동산外', '설명형(기본)', '문제풀이 총론 9주차', 1, 2], ['', '미출제', '', '가', '', '나', '', '', '']];
+  assert.deepEqual(parseQuestions(g), [{ course: 'mc', week: 9, no: 1, sub: 2, points: 10, text: '질문', unit: '물건별평가', part: '부동산외', type: '설명형(기본)' }]);
 });

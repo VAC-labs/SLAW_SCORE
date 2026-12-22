@@ -59,9 +59,9 @@ export default function Portal({ courses, done = () => location.reload() }: { co
           <button className="l1" aria-expanded={root} onClick={() => setRoot(!root)}><Chart />성적조회<Chev /></button>
           {root && <div className="sub">{courses.map((c) => (
             <div key={c.key}>
-              <button className="l2" aria-expanded={open === c.key} onClick={() => setOpen(open === c.key ? '' : c.key)}>{c.name}<Chev /></button>
+              <button className={c.weeks.some((w) => w.scored) ? 'l2' : 'l2 off'} aria-expanded={open === c.key} onClick={() => setOpen(open === c.key ? '' : c.key)}>{c.name}<Chev /></button>
               {open === c.key && <div className="sub">
-                {c.weeks.map((w) => <a key={w.week} className="l3" href={`#${c.key}-${w.week}`} onClick={() => setMenu(false)} aria-current={view !== 'insight' && view.c === c.key && view.w === w.week ? 'page' : undefined}>{w.week}주차{!w.scored && <em>채점 중</em>}</a>)}
+                {c.weeks.map((w) => <a key={w.week} className={w.scored ? 'l3' : 'l3 off'} href={`#${c.key}-${w.week}`} onClick={() => setMenu(false)} aria-current={view !== 'insight' && view.c === c.key && view.w === w.week ? 'page' : undefined}>{w.week}주차{!w.scored && <em>채점 중</em>}</a>)}
                 {!c.weeks.length && <p className="note none">개강 후 주차가 열립니다.</p>}
               </div>}
             </div>))}</div>}
@@ -72,7 +72,7 @@ export default function Portal({ courses, done = () => location.reload() }: { co
         <button className="out" onClick={logout}>로그아웃</button>
       </aside>
       <main className="view">
-        {view === 'insight' ? <Insight courses={courses} get={get} found={trend} setFound={setTrend} /> : course && <WeekPage key={`${view.c}-${view.w}`} get={get} store={store.current} course={course} week={view.w} />}
+        {view === 'insight' ? <Insight courses={courses.filter((c) => c.weeks.some((w) => w.scored))} get={get} found={trend} setFound={setTrend} /> : course && <WeekPage key={`${view.c}-${view.w}`} get={get} store={store.current} course={course} week={view.w} />}
       </main>
     </div>
   );

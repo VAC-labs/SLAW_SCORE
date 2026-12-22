@@ -14,9 +14,9 @@ const text = (v: Cell) => (v == null ? '' : String(v)).normalize('NFC').trim();
 const key = (v: Cell) => text(v).replace(/[\s_]/g, '');
 const normId = (v: Cell) => text(v).toLowerCase();
 
-/** 6자리 번호. 숫자로 저장돼 앞자리 0이 사라진 값도 복원한다. */
+/** 6자리 번호. 숫자로 저장돼 앞자리 0 하나가 사라진 값도 복원한다. 네 자리 이하는 무엇이 빠졌는지 알 수 없어 그대로 둔다. */
 export function code6(v: Cell): string {
-  if (typeof v === 'number') return Number.isInteger(v) && v >= 1000 && v <= 999999 ? String(v).padStart(6, '0') : '';
+  if (typeof v === 'number') return Number.isInteger(v) && v >= 10000 && v <= 999999 ? String(v).padStart(6, '0') : '';
   return /^\d{6}$/.test(text(v)) ? text(v) : '';
 }
 
@@ -47,7 +47,6 @@ export function parseScores(grid: Grid): Row[] {
   });
 }
 
-export type FileItem = { id: string; label: string };
 export type Stat = { no: number; max: number; top: number; avg: number; fail: number | null };
 export type Line = Row & { rank: number; first: boolean };
 export type Sheet = { n: number; online: number; offline: number; stats: Stat[]; total: Stat; lines: Line[]; hist: { lo: number; step: number; bins: number[] } };
@@ -76,7 +75,7 @@ export function buildSheet(rows: Row[], points: number[]): Sheet {
     stats: used.map((i) => stat(i + 1, points[i] || 0, rows.map((r) => r.q[i]))), total: stat(0, full, all), lines, hist: { lo, step, bins } };
 }
 
-export type Point = { week: number; full: number; avg: number; n: number; me: number | null; rank: number | null; fails: number; asked: number };
+export type Point = { week: number; full: number; avg: number; n: number; top: number; low: number; me: number | null; rank: number | null; items: { no: number; me: number; max: number }[] };
 
 /**
  * 아이디(또는 고유번호)로 여러 주차의 답안을 잇는다.
@@ -97,24 +96,74 @@ export function buildTrend(weeks: { week: number; points: number[]; rows: Row[] 
   if (!all.some(mine)) return [];
   return weeks.map(({ week, points, rows }) => {
     const hit = rows.filter(mine), one = hit.length === 1 ? hit[0] : null; // 한 주차에 두 건이면 판단하지 않는다.
-    const asked = points.flatMap((p, i) => (p > 0 ? [i] : []));
-    return { week, full: points.reduce((a, b) => a + b, 0), avg: mean(rows.map((r) => r.total)), n: rows.length,
-      me: one?.total ?? null, rank: one && rows.filter((r) => r.total > one.total).length + 1,
-      asked: one ? asked.length : 0, fails: one ? asked.filter((i) => (one.q[i] ?? 0) < points[i] * PASS).length : 0 };
+    const all = rows.map((r) => r.total);
+    return { week, full: points.reduce((a, b) => a + b, 0), avg: mean(all), top: Math.max(...all), low: Math.min(...all), n: rows.length,
+      me: one?.total ?? null, rank: one && all.filter((x) => x > one.total).length + 1,
+      items: one ? points.flatMap((max, i) => (max > 0 ? [{ no: i + 1, me: one.q[i] ?? 0, max }] : [])) : [] };
   });
 }
 
 /** "[GS 1기] 9주차(최고답안_실강_123456).pdf" 형식만 받는다. 학생 고유번호는 표시 이름에서 지운다. */
-export function parseBestAnswer(name: string): { course: string; week: number; label: string; saveAs: string } | null {
+export function parseBestAnswer(name: string): { course: string; week: number; label: string; code: string; saveAs: string } | null {
   const m = /^\[(.+?)\]\s*(\d+)주차\s*\(최고답안(?:_(.+))?\)\.pdf$/i.exec(name.normalize('NFC'));
   const course = m && COURSES.find((c) => key(c.name) === key(m[1]));
   if (!m || !course) return null;
   const sub = (m[3] ?? '').split('_').map((x) => x.replace(/(?<!\d)\d{6}(?!\d)/g, '').trim()).filter(Boolean).join(' ');
-  return { course: course.key, week: +m[2], label: sub ? `최고답안 (${sub})` : '최고답안', saveAs: `[${course.name}] ${m[2]}주차(최고답안${sub ? `_${sub}` : ''}).pdf` };
+  const code = /(?<!\d)\d{6}(?!\d)/.exec(m[3] ?? '')?.[0] ?? '';
+  return { course: course.key, week: +m[2], code, label: sub ? `최고답안 (${sub})` : '최고답안', saveAs: `[${course.name}] ${m[2]}주차(최고답안${sub ? `_${sub}` : ''}).pdf` };
 }
 
 /** 전체, 실강 순으로 최대 2개. */
 export function pickBest<T extends { label: string }>(files: T[]): T[] {
   const order = (l: string) => (l.includes('실강') ? 1 : 0);
   return [...files].sort((a, b) => order(a.label) - order(b.label) || a.label.localeCompare(b.label, 'ko')).slice(0, 2);
+}
+
+export type BestRow = { kind: '전체' | '실강'; who: string; file: string | null };
+type WeekRows = { week: number; rows: Row[] };
+const same = (a: Row, b: Row) => (!!a.id && normId(a.id) === normId(b.id)) || (!!a.code && a.code === b.code);
+const tops = (rows: Row[], off: boolean) => { const r = off ? rows.filter((x) => x.how === '실강') : rows, m = Math.max(...r.map((x) => x.total)); return r.filter((x) => x.total === m); };
+const nth = (n: number) => (n === 1 ? '처음' : `${n}번째`);
+
+/** 최고답안 줄(최대 2개)과 말풍선 문구. 선정 횟수는 그 주차까지 1등을 한 주차 수다. */
+export function buildBest(weeks: WeekRows[], week: number, files: { id: string; label: string; code: string }[]): { rows: BestRow[]; talk: string } {
+  const now = weeks.find((w) => w.week === week)!.rows, out: BestRow[] = [], say: string[] = [];
+  for (const kind of ['전체', '실강'] as const) {
+    const off = kind === '실강', mine = files.filter((f) => f.label.includes('실강') === off);
+    let best = tops(now, off);
+    if (!best.length) continue;
+    const named = off && best.find((r) => r.code && r.code === mine[0]?.code); // 파일명에 적힌 고유번호가 있으면 그 사람이다.
+    if (named) best = [named];
+    const name = (r: Row) => (off ? r.code || r.id : r.id || r.code), one = best.length === 1 ? best[0] : null;
+    const who = (i: number) => (mine.length > 1 && mine.length === best.length ? name(best[i]) : one ? name(one) : `공동 1등 ${best.length}명`);
+    (mine.length ? mine : [null]).forEach((f, i) => out.push({ kind, who: who(i), file: f?.id ?? null }));
+    if (!one) say.push(`${kind}는 ${best.length}명이 공동 1등이에요.`);
+    else if (!normId(one.id).startsWith('이메일')) {
+      const n = weeks.filter((w) => w.week <= week && tops(w.rows, off).some((r) => same(r, one))).length;
+      say.push(`${kind} ${name(one)} 님은 ${nth(n)} 선정이에요.`);
+    }
+  }
+  return { rows: out.slice(0, 2), talk: say.length ? `${say.join(' ')} 축하해요!` : '' };
+}
+
+/** 이번 주차 과락률을 그 과정의 주차 평균과 비교한다. */
+export function failTalk(name: string, weeks: { week: number; points: number[]; rows: Row[] }[], week: number): string {
+  const rate = (w: (typeof weeks)[number]) => { const full = w.points.reduce((a, b) => a + b, 0); return (w.rows.filter((r) => r.total < full * PASS).length / w.rows.length) * 100; };
+  const me = Math.round(rate(weeks.find((w) => w.week === week)!));
+  if (weeks.length < 2) return `이번 과락률은 ${me}%예요. 주차가 쌓이면 비교해 드릴게요.`;
+  const avg = Math.round(mean(weeks.map(rate))), d = me - avg;
+  return `${name} ${weeks.length}개 주차의 평균 과락률은 ${avg}%예요. 이번엔 ${me}%로 ${d ? `${Math.abs(d)}%p ${d > 0 ? '높았어요' : '낮았어요'}` : '평균과 같았어요'}.`;
+}
+
+export type Question = { course: string; week: number; no: number; sub: number; points: number; text: string; unit: string; part: string; type: string };
+
+/** 문제DB. 출제회차가 "GS 1기 3주차"처럼 적힌 줄만 쓴다. */
+export function parseQuestions(grid: Grid): Question[] {
+  const t = table(grid, ['문제', '대분류', '문제유형', '출제회차', '출제번호']);
+  if (!t) throw new Error('문제DB의 머리글을 찾지 못했습니다.');
+  const at = (r: Cell[], n: string) => (t.col(n) < 0 ? '' : text(r[t.col(n)]).replace(/外/g, '외'));
+  return t.rows.flatMap((r) => {
+    const m = /^(.+?)\s*(\d+)주차$/.exec(at(r, '출제회차')), course = m && COURSES.find((c) => key(c.name) === key(m[1])), no = Number(at(r, '출제번호'));
+    return m && course && no ? [{ course: course.key, week: +m[2], no, sub: Number(at(r, '소물음번호')) || 0, points: Number(at(r, '출제점수')) || 0, text: at(r, '문제'), unit: at(r, '대분류'), part: at(r, '소분류'), type: at(r, '문제유형') }] : [];
+  }).sort((a, b) => a.week - b.week || a.no - b.no || a.sub - b.sub);
 }

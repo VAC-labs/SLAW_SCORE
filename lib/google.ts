@@ -1,5 +1,5 @@
 import { createSign } from 'node:crypto';
-import { COURSES, parseBestAnswer, parseScores, type Grid, type Row } from './core.ts';
+import { COURSES, parseBestAnswer, parseQuestions, parseScores, type Grid, type Row } from './core.ts';
 import { mac } from './crypto.ts';
 import { SCHEDULE } from './schedule.ts';
 import { cached, env, ext } from './http.ts';
@@ -45,18 +45,34 @@ export const loadScores = cached(60_000, async () => {
   return out;
 });
 
-export type DriveFile = { id: string; item: string; course: string; week: number; label: string; saveAs: string };
+export type DriveFile = { id: string; item: string; course: string; week: number; label: string; code: string; saveAs: string };
 const DRIVE = 'https://www.googleapis.com/drive/v3/files';
+
+const scoreFile = cached(60 * 60_000, async () => {
+  const f = await json<{ name: string; owners?: { emailAddress: string }[] }>('구글드라이브', `${DRIVE}/${env('SCORE_SHEET_ID')}?fields=name,owners(emailAddress)`);
+  const owner = f.owners?.[0]?.emailAddress;
+  if (!owner) throw new Error('구글드라이브 오류 NO_OWNER');
+  return { name: f.name, mine: `'${owner.replace(/'/g, "\\'")}' in owners and trashed = false` };
+});
+
+/** 첨삭현황과 같은 회차("38회")의 문제DB 시트를 이름으로 찾는다. 서비스 계정에 공유돼 있어야 한다. */
+export const loadQuestions = cached(10 * 60_000, async () => {
+  const { name, mine } = await scoreFile(), round = /\d+회/.exec(name)?.[0] ?? '';
+  const q = new URLSearchParams({ q: `name contains '문제DB' and mimeType = 'application/vnd.google-apps.spreadsheet' and ${mine}`, fields: 'files(id,name)' });
+  const { files } = await json<{ files: { id: string; name: string }[] }>('구글드라이브', `${DRIVE}?${q}`);
+  const db = files.find((f) => f.name.includes(round) && f.name.includes('문제DB'));
+  if (!db) throw new Error('문제DB 오류 404 NOT_SHARED');
+  const meta = await get<{ sheets: { properties: { title: string } }[] }>(db.id, '?fields=sheets.properties.title');
+  return parseQuestions((await tabs(db.id, [meta.sheets[0].properties.title]))[0]);
+});
 
 /** 서비스 계정에 공유된 폴더에서 최고답안을 찾는다. 첨삭현황 시트와 소유자가 같은 파일만 쓴다. */
 export const listBest = cached(5 * 60_000, async (): Promise<DriveFile[]> => {
-  const { owners } = await json<{ owners?: { emailAddress: string }[] }>('구글드라이브', `${DRIVE}/${env('SCORE_SHEET_ID')}?fields=owners(emailAddress)`);
-  const owner = owners?.[0]?.emailAddress;
-  if (!owner) throw new Error('구글드라이브 오류 NO_OWNER');
+  const { mine } = await scoreFile();
   const out: DriveFile[] = [];
   let page = '';
   do {
-    const q = new URLSearchParams({ q: `name contains '최고답안' and mimeType = 'application/pdf' and trashed = false and '${owner.replace(/'/g, "\\'")}' in owners`, fields: 'nextPageToken,files(id,name)', pageSize: '200' });
+    const q = new URLSearchParams({ q: `name contains '최고답안' and mimeType = 'application/pdf' and ${mine}`, fields: 'nextPageToken,files(id,name)', pageSize: '200' });
     if (page) q.set('pageToken', page);
     const j = await json<{ files: { id: string; name: string }[]; nextPageToken?: string }>('구글드라이브', `${DRIVE}?${q}`);
     for (const f of j.files) {

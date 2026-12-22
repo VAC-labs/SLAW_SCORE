@@ -1,6 +1,6 @@
 'use client';
-import { useEffect, useState } from 'react';
-import { PASS, type Sheet, type Stat } from '../lib/core';
+import { useEffect, useRef, useState } from 'react';
+import { PASS, type Line, type Sheet, type Stat } from '../lib/core';
 import type { MenuCourse, WeekView } from '../lib/data';
 
 const f1 = (n: number) => n.toFixed(1);
@@ -8,7 +8,8 @@ type Get = <T>(url: string) => Promise<T>;
 
 export default function WeekPage({ get, store, course, week }: { get: Get; store: Map<string, WeekView>; course: MenuCourse; week: number }) {
   const k = `${course.key}-${week}`;
-  const [data, setData] = useState<WeekView | null>(store.get(k) ?? null), [err, setErr] = useState('');
+  const [data, setData] = useState<WeekView | null>(store.get(k) ?? null), [err, setErr] = useState(''), [q, setQ] = useState('');
+  const chart = useRef<HTMLElement>(null);
   useEffect(() => {
     let on = true;
     get<WeekView>(`/api/week?c=${course.key}&w=${week}`).then((d) => { store.set(k, d); if (on) setData(d); }, (e: Error) => { if (on && !store.has(k)) setErr(e.message); });
@@ -20,20 +21,37 @@ export default function WeekPage({ get, store, course, week }: { get: Get; store
         {data?.sheet && <p className="count num"><b>{data.sheet.n}부 제출</b>온라인 {data.sheet.online}, 실강 {data.sheet.offline}</p>}</div>
       {err ? <section className="card full"><p className="big">{err}</p></section> : !data ? <section className="card full"><p className="note" role="status">불러오는 중입니다.</p></section> : (
         <div className="grid">
-          {data.sheet ? <><Hist h={data.sheet.hist} /><Totals s={data.sheet} /></> : <section className="card full"><p className="big">답안을 채점하고 있습니다</p><p className="note">채점이 끝나면 전체 성적표가 이곳에 표시됩니다.</p></section>}
+          {data.sheet ? <><Hist h={data.sheet.hist} mark={pick(data.sheet.lines, q)?.total ?? null} box={chart} /><Totals s={data.sheet} /></> : <section className="card full"><p className="big">답안을 채점하고 있습니다</p><p className="note">채점이 끝나면 전체 성적표가 이곳에 표시됩니다.</p></section>}
           {data.files === null && <section className="card full"><h2>수업자료</h2><p className="note">자료를 불러오지 못했습니다. 잠시 후 다시 열어주세요.</p></section>}
           {!!data.files?.length && <section className="card full"><h2>수업자료</h2><ul className="files">{data.files.map((f) => (
             <li key={f.id}><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.800" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true"><path d="M4 1.500h6.500L14 5v11.500H4zM7 8.500h4M7 12h4" /></svg><span>{f.label}</span>
               <a className="dl" href={`/api/file?id=${f.id}`} download aria-label={`${f.label} 다운로드`}>다운로드</a></li>))}</ul></section>}
-          {data.sheet && <List s={data.sheet} />}
+          {data.sheet && <List s={data.sheet} q={q} setQ={setQ} toChart={() => chart.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })} />}
         </div>)}
     </>
   );
 }
 
-function Hist({ h }: { h: Sheet['hist'] }) {
-  const max = Math.max(...h.bins);
-  return <section className="card half"><h2>점수 분포</h2><div className="hist num">{h.bins.map((n, i) => <div key={i}>{n}명<i style={{ height: `${(n / max) * 130}px` }} />{h.lo + i * h.step}~</div>)}</div></section>;
+const match = (l: Line, key: string) => l.id.toLowerCase().includes(key) || l.code.includes(key);
+/** 검색어로 한 사람을 정할 수 있을 때만 그 줄을 돌려준다. */
+function pick(lines: Line[], q: string): Line | null {
+  const key = q.trim().toLowerCase();
+  if (!key) return null;
+  const same = lines.filter((l) => l.id.toLowerCase() === key || l.code === key), hit = same.length ? same : lines.filter((l) => match(l, key));
+  return hit.length === 1 ? hit[0] : null;
+}
+
+function Hist({ h, mark, box }: { h: Sheet['hist']; mark: number | null; box: React.RefObject<HTMLElement | null> }) {
+  const max = Math.max(...h.bins), n = h.bins.length, every = Math.ceil(n / 5);
+  const at = mark == null ? -1 : Math.floor((mark - h.lo) / h.step);
+  return (
+    <section className="card half" ref={box}><h2>점수 분포 {mark != null && <small className="here">검색한 아이디 {f1(mark)}점</small>}</h2>
+      <div className="hist num" role="img" aria-label={h.bins.map((c, i) => `${h.lo + i * h.step}점 이상 ${h.lo + (i + 1) * h.step}점 미만 ${c}명`).join(', ')}>
+        {h.bins.map((c, i) => <div key={i} className={i === at ? 'on' : undefined}>{c || ''}<i style={{ height: `${(c / max) * 134}px` }} /></div>)}
+      </div>
+      <div className="ticks num" aria-hidden="true">{h.bins.map((_, i) => i).concat(n).filter((i) => i % every === 0).map((i) => <span key={i} style={{ left: `${(i / n) * 100}%` }}>{h.lo + i * h.step}점</span>)}</div>
+      <p className="note">막대 위 숫자는 인원, 막대 한 칸은 {h.step}점입니다.</p></section>
+  );
 }
 
 function Totals({ s }: { s: Sheet }) {
@@ -46,13 +64,13 @@ function Totals({ s }: { s: Sheet }) {
   );
 }
 
-function List({ s }: { s: Sheet }) {
-  const [q, setQ] = useState('');
+function List({ s, q, setQ, toChart }: { s: Sheet; q: string; setQ: (v: string) => void; toChart: () => void }) {
   const key = q.trim().toLowerCase();
-  const lines = s.lines.map((l, i) => ({ ...l, no: i + 1 })).filter((l) => !key || l.id.toLowerCase().includes(key) || l.code.includes(key));
+  const lines = s.lines.map((l, i) => ({ ...l, no: i + 1 })).filter((l) => !key || match(l, key));
   const low = (v: number, max: number) => (max && v < max * PASS ? 'low' : undefined);
   return (
     <section className="card full"><div className="lh"><h2>전체 성적</h2><input type="search" aria-label="아이디 또는 고유번호 찾기" placeholder="아이디 찾기" value={q} onChange={(e) => setQ(e.target.value)} /></div>
+      {pick(s.lines, q) && <button className="go" onClick={toChart}>점수 분포에서 위치 보기</button>}
       <p className="key"><span className="k1">전체 1등, 실강 1등</span><span className="k2">과락(배점의 40% 미만)</span></p>
       <div className="scroll"><table className="list num"><thead><tr><th>번호</th><th className="id">아이디</th><th>고유번호</th><th>제출방법</th>{s.stats.map((c) => <th key={c.no}>문제{c.no}</th>)}<th>합계</th><th>석차</th></tr></thead>
         <tbody>{lines.map((l) => <tr key={l.no} className={l.first ? 'first' : undefined}><td>{l.no}</td><td className="id">{l.id}</td><td>{l.code}</td><td>{l.how}</td>{l.q.map((v, i) => <td key={i} className={low(v, s.stats[i].max)}>{f1(v)}</td>)}<td className={low(l.total, s.total.max)}><b>{f1(l.total)}</b></td><td>{l.rank}</td></tr>)}</tbody></table></div>

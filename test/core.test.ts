@@ -21,6 +21,7 @@ test('성적표: 석차, 과락률, 1등 강조', () => {
   const s = buildSheet([row('a', '', 10), row('b', '', 30), row('c', '000001', 20, '실강'), row('d', '', 30)], [50]);
   assert.deepEqual(s.lines.map((l) => [l.id, l.rank, l.first]), [['b', 1, true], ['d', 1, true], ['c', 3, true], ['a', 4, false]]);
   assert.equal(s.total.fail, 0.25); assert.equal(s.hist.bins.reduce((a, b) => a + b), 4);
+  assert.deepEqual([s.hist.lo, s.hist.step, s.hist.bins.length], [10, 2, 11]);
 });
 test('추이: 고유번호만 적힌 주차를 잇고, 이메일 표시와 중복은 제외한다', () => {
   const w = [{ week: 1, full: 50, rows: [row('', '111111', 20), row('이메일 1', '', 30)] }, { week: 2, full: 50, rows: [row('Kim', '111111', 25), row('b', '', 26)] }, { week: 3, full: 50, rows: [row('kim', '', 1), row('kim', '', 2)] }];

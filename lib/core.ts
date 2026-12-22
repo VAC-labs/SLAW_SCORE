@@ -66,9 +66,12 @@ export function buildSheet(rows: Row[], points: number[]): Sheet {
     const k = rank(r.total);
     return { ...r, q: used.map((i) => r.q[i]), rank: k, first: k === 1 || (r.how === '실강' && r.total === off) };
   });
-  const lo = Math.floor(Math.min(...all)), step = Math.max(1, Math.ceil((Math.max(...all) + 0.1 - lo) / 7));
-  const bins = Array<number>(7).fill(0);
-  all.forEach((x) => bins[Math.min(6, Math.floor((x - lo) / step))]++);
+  // 계급 간격은 20칸을 넘지 않는 가장 작은 값(1, 2, 5, 10점)으로 잡고 간격의 배수에서 시작한다.
+  const min = Math.min(...all), max = Math.max(...all);
+  const step = [1, 2, 5].find((w) => Math.floor(max / w) - Math.floor(min / w) < 20) ?? 10;
+  const lo = Math.floor(min / step) * step;
+  const bins = Array<number>(Math.floor(max / step) - Math.floor(min / step) + 1).fill(0);
+  all.forEach((x) => bins[Math.floor((x - lo) / step)]++);
   return { n: rows.length, online: rows.filter((r) => r.how === '온라인').length, offline: rows.filter((r) => r.how === '실강').length,
     stats: used.map((i) => stat(i + 1, points[i] || 0, rows.map((r) => r.q[i]))), total: stat(0, full, all), lines, hist: { lo, step, bins } };
 }

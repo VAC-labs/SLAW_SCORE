@@ -24,13 +24,17 @@ test('성적표: 석차, 과락률, 1등 강조', () => {
   assert.deepEqual([s.hist.lo, s.hist.step, s.hist.bins.length], [10, 2, 11]);
 });
 test('추이: 고유번호만 적힌 주차를 잇고, 이메일 표시와 중복은 제외한다', () => {
-  const w = [{ week: 1, full: 50, rows: [row('', '111111', 20), row('이메일 1', '', 30)] }, { week: 2, full: 50, rows: [row('Kim', '111111', 25), row('b', '', 26)] }, { week: 3, full: 50, rows: [row('kim', '', 1), row('kim', '', 2)] }];
+  const w = [{ week: 1, points: [50], rows: [row('', '111111', 20), row('이메일 1', '', 30)] }, { week: 2, points: [50], rows: [row('Kim', '111111', 25), row('b', '', 26)] }, { week: 3, points: [50], rows: [row('kim', '', 1), row('kim', '', 2)] }];
   assert.deepEqual(buildTrend(w, ' KIM ').map((p) => p.me), [20, 25, null]);
   assert.deepEqual(buildTrend(w, '111111').map((p) => p.me), [20, 25, null]);
   assert.deepEqual(buildTrend(w, '이메일 1'), []); assert.deepEqual(buildTrend(w, 'nobody'), []);
 });
+test('추이: 과락 문제를 센다', () => {
+  const [p] = buildTrend([{ week: 1, points: [20, 10, 20], rows: [{ id: 'a', code: '', how: '', total: 15, q: [7.9, 4, 0] }] }], 'a');
+  assert.deepEqual([p.full, p.asked, p.fails], [50, 3, 2]);
+});
 test('추이: 한 아이디에 고유번호가 둘이면 고유번호로 잇지 않는다', () => {
-  const w = [{ week: 1, full: 0, rows: [row('kim', '111111', 5)] }, { week: 2, full: 0, rows: [row('kim', '222222', 6)] }, { week: 3, full: 0, rows: [row('', '111111', 7)] }];
+  const w = [{ week: 1, points: [], rows: [row('kim', '111111', 5)] }, { week: 2, points: [], rows: [row('kim', '222222', 6)] }, { week: 3, points: [], rows: [row('', '111111', 7)] }];
   assert.deepEqual(buildTrend(w, 'kim').map((p) => p.me), [5, 6, null]);
 });
 test('최고답안: 고유번호를 지우고 다른 파일은 받지 않는다', () => {

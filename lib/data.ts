@@ -7,7 +7,6 @@ export type WeekView = { sheet: Sheet | null; files: FileItem[] | null };
 export type Trend = { key: string; name: string; points: Point[] };
 
 const best = async (s: Setting) => pickBest((await listBest()).filter((f) => f.course === s.course && f.week === s.week));
-const sum = (a: number[]) => a.reduce((x, y) => x + y, 0);
 
 export async function loadMenu(): Promise<MenuCourse[]> {
   const scores = await loadScores();
@@ -33,7 +32,7 @@ export async function loadTrends(query: string): Promise<Trend[]> {
   return COURSES.flatMap((c) => {
     const weeks = SCHEDULE.filter((s) => s.course === c.key && s.score).flatMap((s) => {
       const rows = scores.get(`${c.key}-${s.week}`);
-      return rows?.length ? [{ week: s.week, full: sum(s.points), rows }] : [];
+      return rows?.length ? [{ week: s.week, points: s.points, rows }] : [];
     });
     const points = buildTrend(weeks, query);
     return points.length ? [{ key: c.key, name: c.name, points }] : [];

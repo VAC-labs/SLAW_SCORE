@@ -51,10 +51,10 @@ export default function Portal({ courses, done = () => location.reload() }: { co
 
   return (
     <div className={`app ${menu ? 'open' : ''}`}>
-      <div className="mbar"><button ref={burger} aria-label="메뉴 열기" aria-expanded={menu} onClick={() => setMenu(true)}><svg width="22" height="16" stroke="currentColor" strokeWidth="2.200" strokeLinecap="round"><path d="M2 2h18M2 8h18M2 14h18" /></svg></button><span>감정평가이론 | 오성범 평가사</span></div>
+      <div className="mbar"><button ref={burger} aria-label="메뉴 열기" aria-expanded={menu} onClick={() => setMenu(true)}><svg width="22" height="16" stroke="currentColor" strokeWidth="2.200" strokeLinecap="round"><path d="M2 2h18M2 8h18M2 14h18" /></svg></button><img src="/profile.png" width={30} height={30} alt="" /><span>감정평가이론 | 오성범 평가사</span></div>
       <div className="shade" onClick={() => setMenu(false)} />
       <aside ref={side}>
-        <p className="brand">감정평가이론<span>오성범 평가사</span></p>
+        <div className="brand"><img src="/profile.png" width={44} height={44} alt="" /><p>감정평가이론<span>오성범 평가사</span></p></div>
         <nav aria-label="메뉴">
           <button className="l1" aria-expanded={root} onClick={() => setRoot(!root)}><Chart />성적조회<Chev /></button>
           {root && <div className="sub">{courses.map((c) => (
@@ -65,12 +65,14 @@ export default function Portal({ courses, done = () => location.reload() }: { co
                 {!c.weeks.length && <p className="note none">개강 후 주차가 열립니다.</p>}
               </div>}
             </div>))}</div>}
+          <hr />
           <a className="l1 in" href="#insight" onClick={() => setMenu(false)} aria-current={view === 'insight' ? 'page' : undefined}><Bulb />인사이트</a>
         </nav>
+        <hr />
         <button className="out" onClick={logout}>로그아웃</button>
       </aside>
       <main className="view">
-        {view === 'insight' ? <Insight get={get} found={trend} setFound={setTrend} /> : course && <WeekPage key={`${view.c}-${view.w}`} get={get} store={store.current} course={course} week={view.w} />}
+        {view === 'insight' ? <Insight courses={courses} get={get} found={trend} setFound={setTrend} /> : course && <WeekPage key={`${view.c}-${view.w}`} get={get} store={store.current} course={course} week={view.w} />}
       </main>
     </div>
   );

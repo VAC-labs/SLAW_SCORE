@@ -76,13 +76,13 @@ export function buildSheet(rows: Row[], points: number[]): Sheet {
     stats: used.map((i) => stat(i + 1, points[i] || 0, rows.map((r) => r.q[i]))), total: stat(0, full, all), lines, hist: { lo, step, bins } };
 }
 
-export type Point = { week: number; full: number; avg: number; n: number; me: number | null; rank: number | null };
+export type Point = { week: number; full: number; avg: number; n: number; me: number | null; rank: number | null; fails: number; asked: number };
 
 /**
  * 아이디(또는 고유번호)로 여러 주차의 답안을 잇는다.
  * 한 아이디에 고유번호가 하나만 붙어 있으면 고유번호만 적힌 주차도 같은 사람으로 본다.
  */
-export function buildTrend(weeks: { week: number; full: number; rows: Row[] }[], query: string): Point[] {
+export function buildTrend(weeks: { week: number; points: number[]; rows: Row[] }[], query: string): Point[] {
   const q = normId(query), all = weeks.flatMap((w) => w.rows);
   // "이메일 3", "이메일(아이디 없음)"은 주차마다 다른 사람에게 붙는 표시라 찾지 않는다.
   if (!q || q.startsWith('이메일')) return [];
@@ -95,9 +95,12 @@ export function buildTrend(weeks: { week: number; full: number; rows: Row[] }[],
     return (!!id && i === id && (!r.code || !code || r.code === code)) || (!!code && r.code === code && (!i || !id || i === id));
   };
   if (!all.some(mine)) return [];
-  return weeks.map(({ week, full, rows }) => {
-    const hit = rows.filter(mine), me = hit.length === 1 ? hit[0].total : null; // 한 주차에 두 건이면 판단하지 않는다.
-    return { week, full, avg: mean(rows.map((r) => r.total)), n: rows.length, me, rank: me == null ? null : rows.filter((r) => r.total > me).length + 1 };
+  return weeks.map(({ week, points, rows }) => {
+    const hit = rows.filter(mine), one = hit.length === 1 ? hit[0] : null; // 한 주차에 두 건이면 판단하지 않는다.
+    const asked = points.flatMap((p, i) => (p > 0 ? [i] : []));
+    return { week, full: points.reduce((a, b) => a + b, 0), avg: mean(rows.map((r) => r.total)), n: rows.length,
+      me: one?.total ?? null, rank: one && rows.filter((r) => r.total > one.total).length + 1,
+      asked: one ? asked.length : 0, fails: one ? asked.filter((i) => (one.q[i] ?? 0) < points[i] * PASS).length : 0 };
   });
 }
 

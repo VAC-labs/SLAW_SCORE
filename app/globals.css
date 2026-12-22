@@ -10,16 +10,15 @@ button,input{font:inherit;color:inherit;letter-spacing:inherit}button{cursor:poi
 .kakao{display:flex;align-items:center;justify-content:center;gap:8px;height:52px;padding:0 20px;border-radius:12px;background:#fee500;color:#191919;font-weight:650}.kakao:hover{background:#f5dc00}
 .oops{min-height:100dvh;display:grid;place-content:center;gap:14px;padding:24px;text-align:center}
 /* 로그인 */
-.login{min-height:100vh;min-height:100dvh;display:grid;place-items:center;padding:24px 16px;position:relative;overflow:hidden;background:#0a5be0}
-.waves{position:absolute;inset:0;width:100%;height:100%}
-.lock{position:relative;width:min(100%,420px);background:var(--card);border-radius:28px;padding:40px 28px 28px;text-align:center;box-shadow:0 24px 60px #00174a40}
+.login{min-height:100vh;min-height:100dvh;display:grid;place-items:center;padding:24px 16px}
+.lock{position:relative;width:min(100%,420px);background:var(--card);border-radius:20px;padding:36px 24px 24px;text-align:center}
 .lock h1{font-size:clamp(20px,6vw,25px);font-weight:750;white-space:nowrap}.lock label{display:block;margin:10px 0 24px;color:var(--text)}.hint{margin-top:18px}
 .pin{position:relative;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
 .pin i{height:58px;border-radius:14px;background:var(--fill);display:grid;place-items:center;border:2px solid transparent}
 .pin i.on::after{content:"";width:14px;height:14px;border-radius:50%;background:var(--ink)}
 .pin:focus-within i.cur{border-color:var(--blue);background:var(--card)}
 .pin input{position:absolute;inset:0;width:100%;height:100%;opacity:0;font-size:16px;cursor:text}
-.toast{position:fixed;top:max(24px,env(safe-area-inset-top));left:0;right:0;display:grid;justify-items:center;pointer-events:none;z-index:9}.toast p{display:flex;align-items:center;gap:10px;padding:13px 22px 13px 16px;border-radius:99px;background:var(--card);font-weight:700;box-shadow:0 10px 34px #0004;animation:drop .3s ease-out}
+.toast{position:fixed;top:max(24px,env(safe-area-inset-top));left:0;right:0;display:grid;justify-items:center;pointer-events:none;z-index:9}.toast p{display:flex;align-items:center;gap:10px;padding:13px 22px 13px 16px;border-radius:99px;background:var(--card);font-weight:700;box-shadow:0 4px 20px #0002;animation:drop .3s ease-out}
 @keyframes drop{from{opacity:0;translate:0 -24px}}
 /* 사이드바 */
 .app{display:grid;grid-template-columns:280px minmax(0,1fr);min-height:100vh}

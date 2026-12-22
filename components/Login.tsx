@@ -8,21 +8,6 @@ export const Kakao = () => (
   </a>
 );
 
-const Waves = () => (
-  <svg className="waves" viewBox="0 0 1200 800" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-    <defs>
-      <linearGradient id="wa" x2="1" y2="1"><stop stopColor="#32ade6" /><stop offset="1" stopColor="#007aff" /></linearGradient>
-      <linearGradient id="wb" x2="1" y2="1"><stop stopColor="#5856d6" /><stop offset="1" stopColor="#af52de" /></linearGradient>
-      <linearGradient id="wc" x2="1"><stop stopColor="#ff2d55" /><stop offset="1" stopColor="#ff9500" /></linearGradient>
-    </defs>
-    <path d="M0 0h1200v800H0z" fill="url(#wa)" />
-    <path d="M0 330C260 180 420 520 720 380S1060 90 1200 170V800H0z" fill="#0062e0" />
-    <path d="M0 470C240 330 470 660 760 500s320-250 440-190V800H0z" fill="url(#wb)" />
-    <path d="M0 640C260 500 520 780 800 640s290-190 400-150V800H0z" fill="url(#wc)" />
-    <path d="M0 760C300 650 560 850 820 750s280-120 380-100V800H0z" fill="#ffcc00" />
-  </svg>
-);
-
 export default function Login({ done = () => location.reload(), hint }: { done?: () => void; hint?: string }) {
   const [pw, setPw] = useState(''), [err, setErr] = useState(''), [busy, setBusy] = useState(false), [ok, setOk] = useState(false);
   const input = useRef<HTMLInputElement>(null);
@@ -40,7 +25,6 @@ export default function Login({ done = () => location.reload(), hint }: { done?:
   }
   return (
     <main className="login">
-      <Waves />
       <form className="lock" autoComplete="off" onSubmit={(e) => { e.preventDefault(); send(pw); }}>
         <h1>감정평가이론 | 오성범 평가사</h1>
         <label htmlFor="pw">비밀번호 6자리를 입력하세요</label>

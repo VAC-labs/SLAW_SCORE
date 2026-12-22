@@ -1,0 +1,41 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { buildSheet, buildTrend, code6, parseFileName, parseRoster, parseScores, parseSettings, type Row } from '../lib/core.ts';
+
+const row = (id: string, code: string, total: number, how = '온라인'): Row => ({ id, code, how, total, q: [total] });
+
+test('고유번호의 앞자리 0을 복원하고 순번은 무시한다', () => {
+  assert.equal(code6(12345), '012345'); assert.equal(code6('012345'), '012345'); assert.equal(code6(91), ''); assert.equal(code6('91'), '');
+});
+test('비밀번호: 숫자 저장, 중복 합치기, 잘못된 값 제외', () => {
+  assert.deepEqual(parseRoster([['비밀번호', '과정', '메모'], [48213, 'GS 1기'], ['048213', '문제풀이 총론, GS 2기'], ['12345', 'GS 1기'], ['730596', '']]),
+    [{ pw: '048213', courses: ['gs1', 'mc', 'gs2'] }, { pw: '730596', courses: [] }]);
+});
+test('공개설정: O 표시만 공개', () => {
+  const [s] = parseSettings([['과정', '주차', '배점1', '배점2', '성적', '문제', '예시답안'], ['GS 1기', 9, 20, 25, 'O', 'O', ''], ['없는 과정', 1, 1, 1, 'O', '', '']]);
+  assert.deepEqual(s, { course: 'gs1', week: 9, points: [20, 25], score: true, open: ['문제'] });
+});
+test('성적 시트: 열 순서가 달라도 읽고 0점은 제외한다', () => {
+  const r = parseScores([[], ['', 'GS 0-12 첨삭현황'], ['', '아이디', '고유번호', '제출방법', '첨삭자', '문제 1번', '문제 2번', '총점'], ['', 'a@ka', 3, '온라인', '갑', 10, 5.5, 15.5], ['', 12345, '', '실강', '갑', 1, 2, 3], ['', 'b', '', '온라인', '갑', 0, 0, 0]]);
+  assert.deepEqual(r, [{ id: 'a@ka', code: '', how: '온라인', total: 15.5, q: [10, 5.5] }, { id: '', code: '012345', how: '실강', total: 3, q: [1, 2] }]);
+});
+test('성적표: 석차, 과락률, 1등 강조', () => {
+  const s = buildSheet([row('a', '', 10), row('b', '', 30), row('c', '000001', 20, '실강'), row('d', '', 30)], [50]);
+  assert.deepEqual(s.lines.map((l) => [l.id, l.rank, l.first]), [['b', 1, true], ['d', 1, true], ['c', 3, true], ['a', 4, false]]);
+  assert.equal(s.total.fail, 0.25); assert.equal(s.hist.bins.reduce((a, b) => a + b), 4);
+});
+test('추이: 고유번호만 적힌 주차를 잇고, 이메일 표시와 중복은 제외한다', () => {
+  const w = [{ week: 1, full: 50, rows: [row('', '111111', 20), row('이메일 1', '', 30)] }, { week: 2, full: 50, rows: [row('Kim', '111111', 25), row('b', '', 26)] }, { week: 3, full: 50, rows: [row('kim', '', 1), row('kim', '', 2)] }];
+  assert.deepEqual(buildTrend(w, ' KIM ').map((p) => p.me), [20, 25, null]);
+  assert.deepEqual(buildTrend(w, '111111').map((p) => p.me), [20, 25, null]);
+  assert.deepEqual(buildTrend(w, '이메일 1'), []); assert.deepEqual(buildTrend(w, 'nobody'), []);
+});
+test('추이: 한 아이디에 고유번호가 둘이면 고유번호로 잇지 않는다', () => {
+  const w = [{ week: 1, full: 0, rows: [row('kim', '111111', 5)] }, { week: 2, full: 0, rows: [row('kim', '222222', 6)] }, { week: 3, full: 0, rows: [row('', '111111', 7)] }];
+  assert.deepEqual(buildTrend(w, 'kim').map((p) => p.me), [5, 6, null]);
+});
+test('파일명: 고유번호를 지우고 성적 파일은 제외한다', () => {
+  assert.deepEqual(parseFileName('[GS 1기] 9주차(최고답안_실강_123456).pdf'), { course: 'gs1', week: 9, kind: '최고답안', label: '최고답안 (실강)', saveAs: '[GS 1기] 9주차(최고답안_실강).pdf' });
+  assert.equal(parseFileName('[문제풀이_총론] 7주차(보충자료_일단지 판례).pdf')?.label, '보충자료 (일단지 판례)');
+  assert.equal(parseFileName('[GS 1기] 9주차(성적).pdf'), null); assert.equal(parseFileName('[GS 1기] 9주차(예시답안).hwp'), null);
+});

@@ -73,14 +73,17 @@ function Course({ t }: { t: Trend }) {
   const ranks = hit.map((p) => p.rank), lo = Math.min(...ranks), hi = Math.max(...ranks), mine = hit.map((p) => p.me);
   return (
     <div className="grid num">
-      <div className="card stat"><p>답안 제출</p><b>{hit.length}<small> / {t.points.length}회</small></b>{hit.length < t.points.length && <span className="note">미제출: {t.points.filter((p) => p.me == null).map((p) => p.week).join(', ')}주차</span>}</div>
-      <div className="card stat"><p>과락 문제</p><b>{asked ? fails.length : '–'}{asked > 0 && <small> / {asked}문제</small>}</b>
-        {fails.length > 0 && <div className="foot"><span className="note">{fails.slice(0, 2).map((f) => `${f.week}주차 ${f.no}번`).join(', ')}{fails.length > 2 && ` 외 ${fails.length - 2}개`}</span><button className="pill" onClick={() => setOpen(true)}>자세히 보기</button></div>}</div>
-      <div className="card stat"><p>점수 분포</p><b>{f1(Math.min(...mine))}{hit.length > 1 && `~${f1(Math.max(...mine))}`}<small>점</small></b><Spread d={t.points} /></div>
-      <div className="card stat"><p>석차 분포</p><b>{lo === hi ? lo : `${lo}~${hi}`}<small>등</small></b>
+      <div className="tiles full"><div className="tl">
+      <div className="card tile"><p>점수 분포</p><b>{f1(Math.min(...mine))}{hit.length > 1 && `~${f1(Math.max(...mine))}`}<small>점</small></b><Spread d={t.points} /></div>
+      <div className="card tile"><p>답안 제출</p><b>{hit.length}<small> / {t.points.length}회</small></b>{hit.length < t.points.length && <span className="note">미제출: {t.points.filter((p) => p.me == null).map((p) => p.week).join(', ')}주차</span>}</div>
+      </div><div className="tr">
+      <div className="card tile"><p>석차 분포</p><b>{lo === hi ? lo : `${lo}~${hi}`}<small>등</small></b>
         <div className="scale flat" aria-hidden="true">{hit.map((p) => <i key={p.week} className="soft" style={{ left: pct(p.n > 1 ? 1 - (p.rank - 1) / (p.n - 1) : 1) }} />)}</div><span className="ends"><span>마지막</span><span>1등</span></span></div>
-      <div className="card stat"><p>최고 점수</p><b>{f1(best.me)}<small>점</small></b><span className="note">{best.week}주차</span></div>
-      <div className="card stat"><p>최고 석차</p><b>{first.rank}<small>등 / {first.n}명</small></b><span className="note">{first.week}주차</span></div>
+      <div className="card tile"><p>최고 석차</p><b>{first.rank}<small>등 / {first.n}명</small></b><span className="note">{first.week}주차</span></div>
+      <div className="card tile"><p>최고 점수</p><b>{f1(best.me)}<small>점</small></b><span className="note">{best.week}주차</span></div>
+      <div className="card tile"><p>과락 문제</p><b>{asked ? fails.length : '–'}{asked > 0 && <small> / {asked}문제</small>}</b>
+        {fails.length > 0 && <div className="foot"><span className="note">{fails.slice(0, 2).map((f) => `${f.week}주차 ${f.no}번`).join(', ')}{fails.length > 2 && ` 외 ${fails.length - 2}개`}</span><button className="pill" onClick={() => setOpen(true)}>자세히 보기</button></div>}</div>
+      </div></div>
       <div className="card wide"><h3>점수 추이</h3><p className="legend"><span className="me">점수</span><span className="av">평균</span><span className="ps">과락 기준</span></p><Line d={t.points} /></div>
       <div className="card gap"><h3>평균과의 차이</h3><p className="note">가운데 선이 평균입니다.</p>{t.points.map((p) => (
         <div className="diff" key={p.week}><span>{p.week}주차</span><div>{p.me != null && <i style={{ width: `${(Math.abs(p.me - p.avg) / wide) * 48}%`, [p.me < p.avg ? 'right' : 'left']: '50%', background: `var(--${p.me < p.avg ? 'mute' : 'blue'})` }} />}</div><span>{p.me == null ? <span className="note">없음</span> : sign(p.me - p.avg)}</span></div>))}</div>

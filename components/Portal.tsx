@@ -7,6 +7,7 @@ import WeekPage from './WeekPage';
 const S = { fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round' } as const;
 const Chart = () => <svg className="ico" viewBox="0 0 18 18" fill="currentColor" aria-hidden="true"><rect x="1" y="10" width="4" height="7" rx="1" /><rect x="7" y="6" width="4" height="11" rx="1" /><rect x="13" y="1" width="4" height="16" rx="1" /></svg>;
 const Bulb = () => <svg className="ico" viewBox="0 0 18 18" {...S} aria-hidden="true"><path d="M6.500 12.500C4.800 11.300 4 9.700 4 7.800a5 5 0 0110 0c0 1.900-.8 3.500-2.500 4.700zM7 15.500h4" /></svg>;
+const Insta = () => <a className="insta" href="https://www.instagram.com/appraisaltheory/" target="_blank" rel="noopener" aria-label="인스타그램 appraisaltheory"><svg width="22" height="22" viewBox="0 0 22 22" {...S} aria-hidden="true"><rect x="2" y="2" width="18" height="18" rx="5.500" /><circle cx="11" cy="11" r="4.300" /><circle cx="16.200" cy="5.800" r=".6" fill="currentColor" /></svg></a>;
 const Chev = () => <svg className="chev" viewBox="0 0 16 16" {...S} strokeWidth={2} aria-hidden="true"><path d="M6 3l5 5-5 5" /></svg>;
 
 type View = { c: string; w: number } | 'insight';
@@ -15,7 +16,7 @@ const read = (h: string): View | null => { const m = /^#(\w+)-(\d+)$/.exec(h); r
 export default function Portal({ courses, done = () => location.reload() }: { courses: MenuCourse[]; done?: () => void }) {
   const first = courses.find((c) => c.weeks.length);
   const start: View = first ? { c: first.key, w: (first.weeks.filter((w) => w.scored).at(-1) ?? first.weeks[0]).week } : 'insight';
-  const [view, setView] = useState<View>(start), [root, setRoot] = useState(true), [open, setOpen] = useState(first?.key ?? ''), [menu, setMenu] = useState(false);
+  const [view, setView] = useState<View>(start), [root, setRoot] = useState(true), [open, setOpen] = useState(''), [menu, setMenu] = useState(false);
   const [trend, setTrend] = useState<{ id: string; list: Trend[] } | null>(null);
   const burger = useRef<HTMLButtonElement>(null), side = useRef<HTMLElement>(null), store = useRef(new Map<string, WeekView>());
 
@@ -51,10 +52,10 @@ export default function Portal({ courses, done = () => location.reload() }: { co
 
   return (
     <div className={`app ${menu ? 'open' : ''}`}>
-      <div className="mbar"><button ref={burger} aria-label="메뉴 열기" aria-expanded={menu} onClick={() => setMenu(true)}><svg width="22" height="16" stroke="currentColor" strokeWidth="2.200" strokeLinecap="round"><path d="M2 2h18M2 8h18M2 14h18" /></svg></button><img src="/profile.png" width={30} height={30} alt="" /><span>감정평가이론 | 오성범 평가사</span></div>
+      <div className="mbar"><button ref={burger} aria-label="메뉴 열기" aria-expanded={menu} onClick={() => setMenu(true)}><svg width="22" height="16" stroke="currentColor" strokeWidth="2.200" strokeLinecap="round"><path d="M2 2h18M2 8h18M2 14h18" /></svg></button><img src="/profile.png" width={30} height={30} alt="" /><span>감정평가이론 | 오성범 평가사</span><Insta /></div>
       <div className="shade" onClick={() => setMenu(false)} />
       <aside ref={side}>
-        <div className="brand"><img src="/profile.png" width={44} height={44} alt="" /><p>감정평가이론<span>오성범 평가사</span></p></div>
+        <div className="brand"><img src="/profile.png" width={44} height={44} alt="" /><p>감정평가이론<span>오성범 평가사</span></p><Insta /></div>
         <nav aria-label="메뉴">
           <button className="l1" aria-expanded={root} onClick={() => setRoot(!root)}><Chart />성적조회<Chev /></button>
           {root && <div className="sub">{courses.map((c) => (

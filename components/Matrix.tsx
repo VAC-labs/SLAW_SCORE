@@ -33,7 +33,7 @@ export default function Matrix({ points, questions }: { points: Point[]; questio
   const R = [...types].sort((a, b) => Number(a.startsWith('논술')) - Number(b.startsWith('논술')) || order(TYPES, kind(a)) - order(TYPES, kind(b)));
   const units = [...new Set(C.map(([, c]) => c.unit))];
   return (
-    <div className="card full">{head}
+    <div className="card full">{head}<p className="note">색이 있는 칸을 누르면 해당 문제를 볼 수 있습니다.</p>
       <p className="lv">{LEVELS.map((l, i) => <span key={l.name} className={`k${i + 1}`}>{l.name}</span>)}</p>
       <div className="scroll"><table className="mx">
         <thead><tr><td rowSpan={2} />{units.map((u) => <th key={u} scope="colgroup" colSpan={C.filter(([, c]) => c.unit === u).length}>{u}</th>)}</tr>

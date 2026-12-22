@@ -8,7 +8,7 @@ export const Kakao = () => (
   </a>
 );
 
-export default function Login({ done = () => location.reload(), hint }: { done?: () => void; hint?: string }) {
+export default function Login({ done = () => location.reload(), hint, face = '/profile.png' }: { done?: () => void; hint?: string; face?: string }) {
   const [pw, setPw] = useState(''), [err, setErr] = useState(''), [busy, setBusy] = useState(false), [ok, setOk] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   async function send(v: string) {
@@ -26,6 +26,7 @@ export default function Login({ done = () => location.reload(), hint }: { done?:
   return (
     <main className="login">
       <form className="lock" autoComplete="off" onSubmit={(e) => { e.preventDefault(); send(pw); }}>
+        <img className="face" src={face} width={112} height={112} alt="오성범 평가사" />
         <h1>감정평가이론 | 오성범 평가사</h1>
         <label htmlFor="pw">비밀번호 6자리를 입력하세요</label>
         <div className="pin">

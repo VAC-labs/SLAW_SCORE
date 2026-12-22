@@ -12,6 +12,7 @@ button,input{font:inherit;color:inherit;letter-spacing:inherit}button{cursor:poi
 /* 로그인 */
 .login{min-height:100vh;min-height:100dvh;display:grid;place-items:center;padding:24px 16px}
 .lock{position:relative;width:min(100%,420px);background:var(--card);border-radius:20px;padding:36px 24px 24px;text-align:center}
+.face{display:block;margin:0 auto 18px;border-radius:50%}
 .lock h1{font-size:clamp(20px,6vw,25px);font-weight:750;white-space:nowrap}.lock label{display:block;margin:10px 0 24px;color:var(--text)}.hint{margin-top:18px}
 .pin{position:relative;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
 .pin i{height:58px;border-radius:14px;background:var(--fill);display:grid;place-items:center;border:2px solid transparent}

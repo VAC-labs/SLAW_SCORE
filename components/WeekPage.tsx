@@ -17,14 +17,14 @@ export default function WeekPage({ get, store, course, week }: { get: Get; store
   }, [k]); // eslint-disable-line
   return (
     <>
-      <div className="head"><div><h1>{course.name} {week}주차</h1><p className="note">감정평가이론(오성범 평가사)</p></div>
+      <div className="head"><h1>{course.name} {week}주차</h1>
         {data?.sheet && <p className="count num"><b>{data.sheet.n}부 제출</b>온라인 {data.sheet.online}, 실강 {data.sheet.offline}</p>}</div>
       {err ? <section className="card full"><p className="big">{err}</p></section> : !data ? <section className="card full"><p className="note" role="status">불러오는 중입니다.</p></section> : (
         <div className="grid">
           {data.sheet ? <><Hist h={data.sheet.hist} mark={pick(data.sheet.lines, q)?.total ?? null} box={chart} /><Totals s={data.sheet} /></> : <section className="card full"><p className="big">답안을 채점하고 있습니다</p><p className="note">채점이 끝나면 전체 성적표가 이곳에 표시됩니다.</p></section>}
-          {data.files === null && <section className="card full"><h2>수업자료</h2><p className="note">자료를 불러오지 못했습니다. 잠시 후 다시 열어주세요.</p></section>}
-          {!!data.files?.length && <section className="card full"><h2>수업자료</h2><ul className="files">{data.files.map((f) => (
-            <li key={f.id}><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.800" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true"><path d="M4 1.500h6.500L14 5v11.500H4zM7 8.500h4M7 12h4" /></svg><span>{f.label}</span>
+          {data.files === null && <section className="card full"><h2>최고답안</h2><p className="note">파일을 불러오지 못했습니다. 잠시 후 다시 열어주세요.</p></section>}
+          {!!data.files?.length && <section className="card full"><h2>최고답안</h2><ul className="files">{data.files.map((f) => (
+            <li key={f.id}><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.800" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true"><path d="M4 1.500h6.500L14 5v11.500H4zM7 8.500h4M7 12h4" /></svg><span>{/\((.+)\)/.exec(f.label)?.[1] ?? f.label}</span>
               <a className="dl" href={`/api/file?id=${f.id}`} download aria-label={`${f.label} 다운로드`}>다운로드</a></li>))}</ul></section>}
           {data.sheet && <List s={data.sheet} q={q} setQ={setQ} toChart={() => chart.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })} />}
         </div>)}
@@ -49,18 +49,17 @@ function Hist({ h, mark, box }: { h: Sheet['hist']; mark: number | null; box: Re
       <div className="hist num" role="img" aria-label={h.bins.map((c, i) => `${h.lo + i * h.step}점 이상 ${h.lo + (i + 1) * h.step}점 미만 ${c}명`).join(', ')}>
         {h.bins.map((c, i) => <div key={i} className={i === at ? 'on' : undefined}>{c || ''}<i style={{ height: `${(c / max) * 134}px` }} /></div>)}
       </div>
-      <div className="ticks num" aria-hidden="true">{h.bins.map((_, i) => i).concat(n).filter((i) => i % every === 0).map((i) => <span key={i} style={{ left: `${(i / n) * 100}%` }}>{h.lo + i * h.step}점</span>)}</div>
-      <p className="note">막대 위 숫자는 인원, 막대 한 칸은 {h.step}점입니다.</p></section>
+      <div className="ticks num" aria-hidden="true">{h.bins.map((_, i) => i).concat(n).filter((i) => i % every === 0).map((i) => <span key={i} style={{ left: `${(i / n) * 100}%` }}>{h.lo + i * h.step}점</span>)}</div></section>
   );
 }
 
 function Totals({ s }: { s: Sheet }) {
   const cols = [...s.stats, s.total];
-  const row = (name: string, v: (x: Stat) => string) => <tr><th scope="row">{name}</th>{cols.map((c) => <td key={c.no}>{v(c)}</td>)}</tr>;
+  const row = (name: string, v: (x: Stat) => string, tone?: string) => <tr className={tone}><th scope="row">{name}</th>{cols.map((c) => <td key={c.no}>{v(c)}</td>)}</tr>;
   return (
     <section className="card half"><h2>점수집계 <small>실강+온라인 통합</small></h2><div className="scroll"><table className="sumt num">
       <thead><tr><td />{cols.map((c) => <th key={c.no} scope="col">{c.no ? `문제${c.no}` : '합계'}</th>)}</tr></thead>
-      <tbody>{row('배점', (c) => (c.max ? String(c.max) : '–'))}{row('최고점', (c) => f1(c.top))}{row('평균점', (c) => f1(c.avg))}{row('과락률', (c) => (c.fail == null ? '–' : `${Math.round(c.fail * 100)}%`))}</tbody></table></div></section>
+      <tbody>{row('배점', (c) => (c.max ? String(c.max) : '–'))}{row('최고점', (c) => f1(c.top), 'top')}{row('평균점', (c) => f1(c.avg))}{row('과락률', (c) => (c.fail == null ? '–' : `${Math.round(c.fail * 100)}%`), 'fail')}</tbody></table></div></section>
   );
 }
 

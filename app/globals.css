@@ -40,12 +40,13 @@ aside .out{margin-top:auto;color:var(--link);font-weight:600}
 .grid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:16px}
 .card{background:var(--card);border-radius:20px;padding:22px}.card h2,.card h3{font-size:19px;font-weight:700}.card h2 small{font-size:14px;font-weight:500;color:var(--text);margin-left:6px}
 .full{grid-column:1/-1}.half{grid-column:span 6}.wide{grid-column:span 7}.gap{grid-column:span 5}.stat{grid-column:span 3}
-.hist{display:flex;align-items:flex-end;height:160px;margin-top:8px;border-bottom:1px solid var(--text)}.hist div{flex:1;text-align:center;font-size:12px;line-height:1.5;color:var(--text)}.hist i{display:block;background:var(--blue);border:solid var(--card);border-width:0 .5px}
+.hist{display:flex;align-items:flex-end;height:160px;margin-top:8px;border-bottom:1px solid var(--text)}.hist div{flex:1;text-align:center;font-size:12px;line-height:1.5;color:var(--text)}.hist i{display:block;background:light-dark(#aeaeb2,#6e6e73);border:solid var(--card);border-width:0 .5px}
 .hist .on{color:var(--red);font-weight:750}.hist .on i{background:light-dark(#ff3b30,#ff453a);min-height:3px}
 .ticks{position:relative;height:24px;margin-bottom:4px;font-size:13px;color:var(--text)}.ticks span{position:absolute;top:3px;translate:-50% 0;white-space:nowrap}.ticks span:first-child{translate:0 0}
 .card h2 .here{color:var(--red);font-weight:700}.go{min-height:44px;padding:0;color:var(--link);font-weight:650}
 table{width:100%;border-collapse:collapse}
 .sumt{margin-top:10px;text-align:center;white-space:nowrap}.sumt th{font-size:14px;font-weight:600;color:var(--text)}.sumt td,.sumt th{height:38px;padding:0 6px}.sumt tbody tr{border-top:1px solid var(--line)}.sumt tbody th{text-align:left}.sumt td:last-child{font-weight:750}
+.sumt .top td,.sumt .top th{color:var(--link)}.sumt .fail td,.sumt .fail th{color:var(--red)}
 .files{list-style:none;margin-top:6px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:40px}.files li{display:flex;align-items:center;gap:12px;min-height:54px}
 .files svg{flex:none;width:30px;height:30px;padding:6px;border-radius:8px;color:#fff;background:var(--blue)}.files span{flex:1;font-weight:550}.files em{font-style:normal;color:var(--text);font-size:14px}
 .dl{flex:none;min-height:44px;display:flex;align-items:center;font-weight:650;color:var(--link)}

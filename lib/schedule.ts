@@ -28,5 +28,5 @@ export const SCHEDULE: Setting[] = [
   w('mc', 6, [20, 10, 20], true),
   w('mc', 7, [30, 20], true),
   w('mc', 8, [10, 10, 30], true),
-  w('mc', 9, [40, 10], false),
+  w('mc', 9, [40, 10], true),
 ];

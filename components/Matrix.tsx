@@ -18,6 +18,7 @@ export default function Matrix({ points, questions }: { points: Point[]; questio
   if (!questions?.length) return <div className="card full">{head}<p className="note">문제 정보를 불러오지 못했습니다.</p></div>;
   const cells = new Map<string, Cell>(), cols = new Map<string, { unit: string; part: string }>(), types = new Set<string>();
   for (const p of points) for (const it of p.items) {
+    if (it.me === 0) continue; // 0점은 풀지 않은 문제라 득점률에서 뺀다.
     const qs = questions.filter((q) => q.week === p.week && q.no === it.no);
     for (const q of qs) {
       const col = `${q.unit}|${q.part}`, k = `${q.type}|${col}`, w = q.points || it.max / qs.length, c = cells.get(k) ?? { got: 0, all: 0, items: new Map() };

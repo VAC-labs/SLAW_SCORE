@@ -11,7 +11,7 @@ const quiet = <T,>(p: Promise<T>) => p.catch((e) => { console.error(e); return n
 
 /** 성적을 공개한 주차 가운데 채점된 답안이 있는 것만. */
 async function scored(course: string) {
-  const scores = await loadScores();
+  const { weeks: scores } = await loadScores();
   return SCHEDULE.filter((s) => s.course === course && s.score).flatMap((s) => {
     const rows = scores.get(`${course}-${s.week}`);
     return rows?.length ? [{ week: s.week, points: s.points, rows }] : [];
@@ -38,8 +38,9 @@ export async function loadWeek(course: string, week: number): Promise<WeekView |
 /** 해당 아이디의 답안이 있는 과정만 돌려준다. questions 가 null 이면 문제DB를 읽지 못한 것이다. */
 export async function loadTrends(query: string): Promise<Trend[]> {
   const [all, db] = await Promise.all([Promise.all(COURSES.map(async (c) => ({ c, weeks: await scored(c.key) }))), quiet(loadQuestions())]);
+  const known = [...all.flatMap(({ weeks }) => weeks.flatMap((w) => w.rows)), ...(await loadScores()).roster];
   return all.flatMap(({ c, weeks }) => {
-    const points = buildTrend(weeks, query), open = new Set(weeks.map((w) => w.week));
+    const points = buildTrend(weeks, query, known), open = new Set(weeks.map((w) => w.week));
     return points.length ? [{ key: c.key, name: c.name, points, questions: db && db.filter((q) => q.course === c.key && open.has(q.week)) }] : [];
   });
 }

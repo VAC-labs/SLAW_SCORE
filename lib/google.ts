@@ -1,5 +1,5 @@
 import { createSign } from 'node:crypto';
-import { COURSES, parseBestAnswer, parseQuestions, parseScores, type Grid, type Row } from './core.ts';
+import { COURSES, parseBestAnswer, parseQuestions, parseRoster, parseScores, type Grid, type Pair, type Row } from './core.ts';
 import { mac } from './crypto.ts';
 import { SCHEDULE } from './schedule.ts';
 import { cached, env, ext } from './http.ts';
@@ -33,16 +33,18 @@ async function tabs(id: string, names: string[]): Promise<Grid[]> {
   return j.valueRanges.map((v) => v.values ?? []);
 }
 
-/** 공개된 주차 시트만 읽는다. 강사료가 있는 '집계' 등 다른 시트는 요청하지 않는다. */
+/** 공개된 주차 시트와 "GS n기 실강생" 명단(아이디·고유번호 짝)만 읽는다. 강사료가 있는 '집계' 등 다른 시트는 요청하지 않는다. */
 export const loadScores = cached(60_000, async () => {
   const id = env('SCORE_SHEET_ID');
   const meta = await get<{ sheets: { properties: { title: string } }[] }>(id, '?fields=sheets.properties.title');
   const exist = new Set(meta.sheets.map((s) => s.properties.title));
   const want = SCHEDULE.filter((s) => s.score).map((s) => ({ k: `${s.course}-${s.week}`, tab: COURSES.find((c) => c.key === s.course)!.tab(s.week) })).filter((w) => exist.has(w.tab));
-  const grids = await tabs(id, want.map((w) => w.tab));
+  const lists = [...exist].filter((t) => /^GS \d+기 실강생$/.test(t));
+  const grids = await tabs(id, [...want.map((w) => w.tab), ...lists]);
   const out = new Map<string, Row[]>();
-  grids.forEach((g, i) => { try { out.set(want[i].k, parseScores(g)); } catch (e) { console.error(want[i].tab, e); } });
-  return out;
+  want.forEach((_, i) => { const g = grids[i]; try { out.set(want[i].k, parseScores(g)); } catch (e) { console.error(want[i].tab, e); } });
+  const roster: Pair[] = grids.slice(want.length).flatMap(parseRoster);
+  return { weeks: out, roster };
 });
 
 export type DriveFile = { id: string; item: string; course: string; week: number; label: string; code: string; saveAs: string };

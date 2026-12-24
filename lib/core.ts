@@ -47,12 +47,22 @@ export function parseScores(grid: Grid): Row[] {
   });
 }
 
+export type Pair = { id: string; code: string };
+/** 실강생 명단. 아이디와 고유번호가 함께 적힌 줄만 쓴다. */
+export function parseRoster(grid: Grid): Pair[] {
+  const t = table(grid, ['아이디', '고유번호']);
+  return t ? t.rows.map((r) => ({ id: text(r[t.col('아이디')]), code: code6(r[t.col('고유번호')]) })).filter((p) => p.id && p.code) : [];
+}
+
 export type Stat = { no: number; max: number; top: number; avg: number; fail: number | null };
 export type Line = Row & { rank: number; first: boolean };
 export type Sheet = { n: number; online: number; offline: number; stats: Stat[]; total: Stat; lines: Line[]; hist: { lo: number; step: number; bins: number[] } };
 
 const mean = (a: number[]) => a.reduce((x, y) => x + y, 0) / (a.length || 1);
 export const PASS = 0.4;
+
+/** 과락 문제. 0점은 풀지 않은 문제로 보고 뺀다. */
+export const failed = (q: { me: number; max: number }) => q.me > 0 && q.me < q.max * PASS;
 
 /** 성적표 양식(점수집계 + 전체 명단)에 필요한 값. */
 export function buildSheet(rows: Row[], points: number[]): Sheet {
@@ -79,23 +89,28 @@ export type Point = { week: number; full: number; avg: number; n: number; top: n
 
 /**
  * 아이디(또는 고유번호)로 여러 주차의 답안을 잇는다.
- * 한 아이디에 고유번호가 하나만 붙어 있으면 고유번호만 적힌 주차도 같은 사람으로 본다.
+ * 아이디와 고유번호가 서로 하나씩만 짝지어져 있으면, 둘 중 하나만 적힌 주차도 같은 사람으로 본다.
+ * known 에는 다른 과정의 답안과 실강생 명단을 넣어, 이 과정에 함께 적힌 줄이 없어도 짝을 찾는다.
  */
-export function buildTrend(weeks: { week: number; points: number[]; rows: Row[] }[], query: string): Point[] {
+export function buildTrend(weeks: { week: number; points: number[]; rows: Row[] }[], query: string, known: Pair[] = []): Point[] {
   const q = normId(query), all = weeks.flatMap((w) => w.rows);
   // "이메일 3", "이메일(아이디 없음)"은 주차마다 다른 사람에게 붙는 표시라 찾지 않는다.
   if (!q || q.startsWith('이메일')) return [];
+  const who = (r: Pair) => { const i = normId(r.id); return i.startsWith('이메일') ? '' : i; };
   const only = (a: string[]) => { const s = new Set(a.filter(Boolean)); return s.size === 1 ? [...s][0] : ''; };
-  const byCode = /^\d{6}$/.test(q) && all.some((r) => r.code === q);
-  const code = byCode ? q : only(all.filter((r) => normId(r.id) === q).map((r) => r.code));
-  const id = byCode ? only(all.filter((r) => r.code === q).map((r) => normId(r.id))) : q;
+  const pairs = [...all, ...known], codeOf = (i: string) => only(pairs.filter((r) => who(r) === i).map((r) => r.code)), idOf = (c: string) => only(pairs.filter((r) => r.code === c).map(who));
+  const byCode = /^\d{6}$/.test(q) && pairs.some((r) => r.code === q);
+  const code = byCode ? q : idOf(codeOf(q)) === q ? codeOf(q) : '';
+  const id = !byCode ? q : codeOf(idOf(q)) === q ? idOf(q) : '';
   const mine = (r: Row) => {
-    const i = normId(r.id);
+    const i = who(r);
     return (!!id && i === id && (!r.code || !code || r.code === code)) || (!!code && r.code === code && (!i || !id || i === id));
   };
   if (!all.some(mine)) return [];
   return weeks.map(({ week, points, rows }) => {
-    const hit = rows.filter(mine), one = hit.length === 1 ? hit[0] : null; // 한 주차에 두 건이면 판단하지 않는다.
+    const found = rows.filter(mine);
+    // 온라인(아이디)과 실강(고유번호)으로 두 번 낸 주차는 찾은 값이 적힌 답안을 쓴다. 그래도 두 건이면 판단하지 않는다.
+    const hit = found.length > 1 ? found.filter((r) => (byCode ? r.code : who(r)) === q) : found, one = hit.length === 1 ? hit[0] : null;
     const all = rows.map((r) => r.total);
     return { week, full: points.reduce((a, b) => a + b, 0), avg: mean(all), top: Math.max(...all), low: Math.min(...all), n: rows.length,
       me: one?.total ?? null, rank: one && all.filter((x) => x > one.total).length + 1,

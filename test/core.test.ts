@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { buildBest, buildSheet, buildTrend, code6, failTalk, parseBestAnswer, pickBest, parseQuestions, parseScores, type Row } from '../lib/core.ts';
+import { buildBest, buildSheet, buildTrend, code6, failTalk, failed, parseRoster, parseBestAnswer, pickBest, parseQuestions, parseScores, type Row } from '../lib/core.ts';
 import { SCHEDULE } from '../lib/schedule.ts';
 
 const row = (id: string, code: string, total: number, how = '온라인'): Row => ({ id, code, how, total, q: [total] });
@@ -29,9 +29,24 @@ test('추이: 고유번호만 적힌 주차를 잇고, 이메일 표시와 중�
   assert.deepEqual(buildTrend(w, '111111').map((p) => p.me), [20, 25, null]);
   assert.deepEqual(buildTrend(w, '이메일 1'), []); assert.deepEqual(buildTrend(w, 'nobody'), []);
 });
-test('추이: 과락 문제를 센다', () => {
+test('추이: 다른 과정이나 명단에만 있는 짝으로도 잇는다', () => {
+  const w = [{ week: 1, points: [], rows: [row('', '111111', 5)] }, { week: 2, points: [], rows: [row('kim', '', 6)] }], me = (q: string, k?: { id: string; code: string }[]) => buildTrend(w, q, k).map((p) => p.me);
+  const list = parseRoster([['아이디', '고유번호', '구분'], ['Kim', '111111', '실강'], ['lee', '', '실강']]);
+  assert.deepEqual(list, [{ id: 'Kim', code: '111111' }]);
+  assert.deepEqual([me('kim'), me('111111')], [[null, 6], [5, null]]);
+  assert.deepEqual([me('kim', list), me('111111', list)], [[5, 6], [5, 6]]);
+  // 한 번호에 아이디가 둘이면 누구 것인지 알 수 없어 잇지 않는다.
+  assert.deepEqual(me('kim', [...list, { id: 'park', code: '111111' }]), [null, 6]);
+  // 이메일 표시는 사람을 가리키지 않는다.
+  assert.deepEqual(buildTrend([{ week: 1, points: [], rows: [row('이메일 1', '222222', 3), row('이메일 1', '', 4)] }], '222222').map((p) => p.me), [3]);
+});
+test('추이: 두 번 낸 주차는 찾은 값이 적힌 답안을 쓴다', () => {
+  const w = [{ week: 1, points: [], rows: [row('kim', '', 9), row('', '111111', 4)] }], k = [{ id: 'kim', code: '111111' }];
+  assert.deepEqual([buildTrend(w, 'kim', k)[0].me, buildTrend(w, '111111', k)[0].me], [9, 4]);
+});
+test('추이: 과락 문제를 세고 0점은 뺀다', () => {
   const [p] = buildTrend([{ week: 1, points: [20, 10, 20], rows: [{ id: 'a', code: '', how: '', total: 15, q: [7.9, 4, 0] }] }], 'a');
-  assert.deepEqual([p.full, p.top, p.items.filter((x) => x.me < x.max * 0.4).map((x) => x.no)], [50, 15, [1, 3]]);
+  assert.deepEqual([p.full, p.top, p.items.filter(failed).map((x) => x.no)], [50, 15, [1]]);
 });
 test('추이: 한 아이디에 고유번호가 둘이면 고유번호로 잇지 않는다', () => {
   const w = [{ week: 1, points: [], rows: [row('kim', '111111', 5)] }, { week: 2, points: [], rows: [row('kim', '222222', 6)] }, { week: 3, points: [], rows: [row('', '111111', 7)] }];

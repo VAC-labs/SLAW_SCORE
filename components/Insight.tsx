@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
-import { PASS, type Point } from '../lib/core';
+import { PASS, failed, type Point } from '../lib/core';
 import type { Trend } from '../lib/data';
 import Matrix from './Matrix';
 import Modal from './Modal';
@@ -12,7 +12,7 @@ const pct = (x: number) => `${Math.max(0, Math.min(1, x)) * 100}%`;
 type Got = { id: string; list: Trend[] } | null;
 type Hit = Point & { me: number; rank: number };
 type Fail = { week: number; no: number; me: number; max: number };
-const failsOf = (hit: Hit[]): Fail[] => hit.flatMap((p) => p.items.filter((q) => q.me < q.max * PASS).map((q) => ({ week: p.week, ...q })));
+const failsOf = (hit: Hit[]): Fail[] => hit.flatMap((p) => p.items.filter(failed).map((q) => ({ week: p.week, ...q })));
 
 export default function Insight({ courses, get, found, setFound }: { courses: { key: string; name: string }[]; get: <T>(url: string) => Promise<T>; found: Got; setFound: (v: Got) => void }) {
   const [id, setId] = useState(found?.id ?? ''), [busy, setBusy] = useState(false), [err, setErr] = useState(''), [c, setC] = useState(found?.list[0]?.key ?? courses[0]?.key ?? '');
@@ -69,7 +69,7 @@ function Course({ t }: { t: Trend }) {
   const hit = t.points.filter((p): p is Hit => p.me != null);
   if (!hit.length) return null;
   const best = hit.reduce((a, b) => (b.me > a.me ? b : a)), first = hit.reduce((a, b) => (b.rank < a.rank ? b : a));
-  const wide = Math.max(1, ...hit.map((p) => Math.abs(p.me - p.avg))), fails = failsOf(hit), asked = hit.reduce((a, p) => a + p.items.length, 0);
+  const wide = Math.max(1, ...hit.map((p) => Math.abs(p.me - p.avg))), fails = failsOf(hit), asked = hit.reduce((a, p) => a + p.items.filter((q) => q.me > 0).length, 0); // 0점(안 푼 문제)은 세지 않는다.
   const ranks = hit.map((p) => p.rank), lo = Math.min(...ranks), hi = Math.max(...ranks), mine = hit.map((p) => p.me);
   return (
     <div className="grid num">

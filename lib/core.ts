@@ -27,8 +27,8 @@ function table(grid: Grid, need: string[]) {
   return { head, col: (n: string) => head.indexOf(key(n)), rows: grid.slice(at + 1) };
 }
 
-export type Setting = { course: Course['key']; week: number; points: number[]; score: boolean; answers?: string };
-export type Row = { id: string; code: string; how: string; total: number; q: number[] };
+export type Setting = { course: Course['key']; week: number; points: number[]; score: boolean; answers?: string; onTime?: boolean };
+export type Row = { id: string; code: string; how: string; total: number; q: number[]; late?: boolean };
 
 /** 주차 시트. 총점이 0보다 큰 행만 채점된 답안으로 본다. 열 순서는 시트마다 달라 머리글로 찾는다. */
 export function parseScores(grid: Grid): Row[] {
@@ -43,7 +43,7 @@ export function parseScores(grid: Grid): Row[] {
     const id = code6(rawId) ? '' : text(rawId);
     // 자릿수가 틀린 고유번호는, 아이디도 없을 때만 적힌 그대로 보여준다(온라인 답안의 순번은 버린다).
     const code = code6(r[t.col('고유번호')]) || code6(rawId) || (id ? '' : text(r[t.col('고유번호')]));
-    return total > 0 && (id || code) ? [{ id, code, how: t.col('제출방법') < 0 ? '' : text(r[t.col('제출방법')]), total, q: qs.map(([, i]) => num(r[i])) }] : [];
+    return total > 0 && (id || code) ? [{ id, code, how: t.col('제출방법') < 0 ? '' : text(r[t.col('제출방법')]), total, q: qs.map(([, i]) => num(r[i])), ...(t.col('비고') >= 0 && key(r[t.col('비고')]).includes('시간외') && { late: true }) }] : [];
   });
 }
 
@@ -138,6 +138,9 @@ export function pickBest<T extends { label: string; time?: string }>(files: T[])
 /** 첨삭답안은 게시일(한국 날짜)부터 2주 동안만 내려받을 수 있다. 14일째 되는 날까지 열어 둔다. */
 export const answersOpen = (posted: string | undefined, now = Date.now()) => !!posted && now < Date.parse(`${posted}T00:00:00+09:00`) + 15 * 86_400_000;
 
+/** 내려받을 수 있는 마지막 날. "1월 9일" */
+export const answersUntil = (posted: string) => { const d = new Date(Date.parse(`${posted}T00:00:00Z`) + 14 * 86_400_000); return `${d.getUTCMonth() + 1}월 ${d.getUTCDate()}일`; };
+
 export type AnswerFile = { id: string; name: string; time: string };
 /**
  * 주차 폴더의 첨삭답안 파일을 성적표의 줄과 잇는다. 파일명은 첨삭자마다 달라("GS 1기 9주차_123456", "123456 2", "123456_첨삭완료")
@@ -158,16 +161,17 @@ export function matchAnswers<T extends AnswerFile>(files: T[], rows: Row[]): Map
   return out;
 }
 
-export type BestRow = { kind: '전체' | '실강'; who: string; file: string | null };
-type WeekRows = { week: number; rows: Row[] };
+export type BestRow = { kind: '전체' | '온라인' | '실강'; who: string; file: string | null };
+type WeekRows = { week: number; rows: Row[]; onTime?: boolean };
 const same = (a: Row, b: Row) => (!!a.id && normId(a.id) === normId(b.id)) || (!!a.code && a.code === b.code);
-const tops = (rows: Row[], off: boolean) => { const r = off ? rows.filter((x) => x.how === '실강') : rows, m = Math.max(...r.map((x) => x.total)); return r.filter((x) => x.total === m); };
+// onTime 인 주차는 시간 외 제출을 빼고 온라인과 실강에서 따로 뽑는다.
+const tops = ({ rows, onTime }: WeekRows, off: boolean) => { const r = rows.filter((x) => (off ? x.how === '실강' : !onTime || x.how !== '실강') && !(onTime && x.late)), m = Math.max(...r.map((x) => x.total)); return r.filter((x) => x.total === m); };
 const nth = (n: number) => (n === 1 ? '처음' : `${n}번째`);
 
 /** 최고답안 줄(최대 2개)과 말풍선 문구. 선정 횟수는 그 주차까지 1등을 한 주차 수다. */
 export function buildBest(weeks: WeekRows[], week: number, files: { id: string; label: string; code: string }[]): { rows: BestRow[]; talk: string } {
-  const now = weeks.find((w) => w.week === week)!.rows, out: BestRow[] = [], say: string[] = [];
-  for (const kind of ['전체', '실강'] as const) {
+  const now = weeks.find((w) => w.week === week)!, out: BestRow[] = [], say: string[] = [];
+  for (const kind of [now.onTime ? '온라인' : '전체', '실강'] as const) {
     const off = kind === '실강', mine = files.filter((f) => f.label.includes('실강') === off);
     let best = tops(now, off);
     if (!best.length) continue;
@@ -178,7 +182,7 @@ export function buildBest(weeks: WeekRows[], week: number, files: { id: string; 
     (mine.length ? mine : [null]).forEach((f, i) => out.push({ kind, who: who(i), file: f?.id ?? null }));
     if (!one) say.push(`${kind}는 ${best.length}명이 공동 1등이에요.`);
     else if (!normId(one.id).startsWith('이메일')) {
-      const n = weeks.filter((w) => w.week <= week && tops(w.rows, off).some((r) => same(r, one))).length;
+      const n = weeks.filter((w) => w.week <= week && tops(w, off).some((r) => same(r, one))).length;
       say.push(`${kind} ${name(one)} 님은 ${nth(n)} 선정이에요.`);
     }
   }

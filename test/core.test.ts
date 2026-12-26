@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { answersOpen, buildBest, buildSheet, buildTrend, code6, failTalk, failed, matchAnswers, parseRoster, parseBestAnswer, pickBest, parseQuestions, parseScores, type Row } from '../lib/core.ts';
+import { answersOpen, answersUntil, buildBest, buildSheet, buildTrend, code6, failTalk, failed, matchAnswers, parseRoster, parseBestAnswer, pickBest, parseQuestions, parseScores, type Row } from '../lib/core.ts';
 import { SCHEDULE } from '../lib/schedule.ts';
 
 const row = (id: string, code: string, total: number, how = '온라인'): Row => ({ id, code, how, total, q: [total] });
@@ -52,9 +52,16 @@ test('추이: 한 아이디에 고유번호가 둘이면 고유번호로 잇지 
   const w = [{ week: 1, points: [], rows: [row('kim', '111111', 5)] }, { week: 2, points: [], rows: [row('kim', '222222', 6)] }, { week: 3, points: [], rows: [row('', '111111', 7)] }];
   assert.deepEqual(buildTrend(w, 'kim').map((p) => p.me), [5, 6, null]);
 });
+test('최고답안: onTime 주차는 시간 외 제출을 빼고 온라인·실강에서 뽑는다', () => {
+  const g = parseScores([['아이디', '고유번호', '제출방법', '문제1번', '총점', '비고'], ['late', '', '온라인', 9, 9, '시간 외 제출'], ['lch', '', '온라인', 7, 7, ''], ['', '188019', '실강', 8, 8, '']]);
+  assert.deepEqual(g.map((r) => !!r.late), [true, false, false]);
+  const who = (onTime: boolean) => buildBest([{ week: 1, rows: g, onTime }], 1, []).rows.map((r) => [r.kind, r.who]);
+  assert.deepEqual([who(true), who(false)], [[['온라인', 'lch'], ['실강', '188019']], [['전체', 'late'], ['실강', '188019']]]);
+});
 test('첨삭답안: 게시일부터 2주가 지나면 닫는다', () => {
   const at = (s: string) => answersOpen('2026-12-26', Date.parse(s));
   assert.deepEqual([at('2026-12-26T09:00+09:00'), at('2027-01-09T23:59+09:00'), at('2027-01-10T00:00+09:00'), answersOpen(undefined)], [true, true, false, false]);
+  assert.equal(answersUntil('2026-12-26'), '1월 9일');
   for (const s of SCHEDULE) if (s.answers) assert.ok(s.score && /^\d{4}-\d\d-\d\d$/.test(s.answers) && !Number.isNaN(Date.parse(s.answers)), `${s.course}-${s.week}`);
 });
 test('첨삭답안: 파일명의 고유번호·아이디로 줄과 잇는다', () => {

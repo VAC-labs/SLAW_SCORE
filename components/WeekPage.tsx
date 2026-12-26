@@ -25,8 +25,8 @@ export default function WeekPage({ get, store, course, week }: { get: Get; store
           {data.sheet ? <><Hist h={data.sheet.hist} mark={pick(data.sheet.lines, q)?.total ?? null} box={chart} /><Totals s={data.sheet} talk={data.failTalk} /></> : <section className="card full"><p className="big">답안을 채점하고 있습니다</p><p className="note">채점이 끝나면 전체 성적표가 이곳에 표시됩니다.</p></section>}
           {data.best && <section className="card full"><h2>최고답안</h2><ul className="files">{data.best.rows.map((f, i) => (
             <li key={i}><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.800" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true"><path d="M4 1.500h6.500L14 5v11.500H4zM7 8.500h4M7 12h4" /></svg><span>{f.kind} <small>{f.who}</small></span>
-              {f.file ? <a className="dl" href={`/api/file?id=${f.file}`} download aria-label={`${f.kind} 최고답안 다운로드`}>다운로드</a> : <em>준비 중</em>}</li>))}</ul>{data.best.talk && <Talk small>{data.best.talk}</Talk>}</section>}
-          {data.sheet && <List s={data.sheet} q={q} setQ={setQ} toChart={() => chart.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })} />}
+              {f.file ? <a className="dl" href={`/api/file?id=${f.file}`} download aria-label={`${f.kind} 최고답안 다운로드`}>다운로드</a> : <em>준비 중</em>}</li>))}</ul>{data.best.onTime && <p className="tip">{course.name} {week}주차는 시간 외 제출 답안을 빼고 최고답안을 선정했습니다.</p>}{data.best.talk && <Talk small>{data.best.talk}</Talk>}</section>}
+          {data.sheet && <List s={data.sheet} a={data.answers} q={q} setQ={setQ} toChart={() => chart.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })} />}
         </div>)}
     </>
   );
@@ -63,16 +63,19 @@ function Totals({ s, talk }: { s: Sheet; talk: string }) {
   );
 }
 
-function List({ s, q, setQ, toChart }: { s: Sheet; q: string; setQ: (v: string) => void; toChart: () => void }) {
+function List({ s, a, q, setQ, toChart }: { s: Sheet; a: WeekView['answers']; q: string; setQ: (v: string) => void; toChart: () => void }) {
   const key = q.trim().toLowerCase();
   const lines = s.lines.map((l, i) => ({ ...l, no: i + 1 })).filter((l) => !key || match(l, key));
+  const ask = !!a?.open && a.ready, lost = ask && s.lines.some((l) => l.how === '실강' && !l.file);
   const low = (v: number, max: number) => (max && v < max * PASS ? 'low' : undefined);
   return (
     <section className="card full"><div className="lh"><h2>전체 성적</h2><input type="search" aria-label="아이디 또는 고유번호 찾기" placeholder="아이디 찾기" value={q} onChange={(e) => setQ(e.target.value)} /></div>
       {pick(s.lines, q) && <button className="go" onClick={toChart}>점수 분포에서 위치 보기</button>}
       <p className="key"><span className="k1">전체 1등, 실강 1등</span><span className="k2">과락(배점의 40% 미만)</span></p>
+      {a && (a.open ? <p className="tip"><b>실강 첨삭답안은 {a.until}까지만 받을 수 있습니다.</b> 게시일부터 2주 동안만 열리니 가급적 빨리 내려받아 주세요.{lost && ' 물음표는 첨삭답안 파일이 아직 연결되지 않은 답안입니다. 카카오톡으로 문의해 주세요.'}</p>
+        : <p className="tip">실강 첨삭답안은 다운로드 기간(게시일부터 2주)이 {a.until}에 끝났습니다.</p>)}
       <div className="scroll"><table className="list num"><thead><tr><th>번호</th><th className="id">아이디</th><th>고유번호</th><th>제출방법</th>{s.stats.map((c) => <th key={c.no}>문제{c.no}</th>)}<th>합계</th><th>석차</th><th>첨삭답안</th></tr></thead>
-        <tbody>{lines.map((l) => <tr key={l.no} className={l.first ? 'first' : undefined}><td>{l.no}</td><td className="id">{l.id}</td><td>{l.code}</td><td>{l.how}</td>{l.q.map((v, i) => <td key={i} className={low(v, s.stats[i].max)}>{f1(v)}</td>)}<td className={low(l.total, s.total.max)}><b>{f1(l.total)}</b></td><td>{l.rank}</td><td className="ans">{l.file ? <a href={`/api/file?id=${l.file}`} download aria-label={`${l.id || l.code} 첨삭답안 다운로드`} title="첨삭답안 다운로드"><svg viewBox="0 0 24 24" fill="currentColor" fillRule="evenodd" aria-hidden="true"><path d="M5 3h11.200L21 7.800V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM7.500 5v4.500h7.500V5h-2v3h-2.200V5zM7 13v6h10v-6z" /></svg></a> : l.how === '실강' && <span className="note">–</span>}</td></tr>)}</tbody></table></div>
+        <tbody>{lines.map((l) => <tr key={l.no} className={l.first ? 'first' : undefined}><td>{l.no}</td><td className="id">{l.id}</td><td>{l.code}</td><td>{l.how}</td>{l.q.map((v, i) => <td key={i} className={low(v, s.stats[i].max)}>{f1(v)}</td>)}<td className={low(l.total, s.total.max)}><b>{f1(l.total)}</b></td><td>{l.rank}</td><td className="ans">{l.file ? <a href={`/api/file?id=${l.file}`} download aria-label={`${l.id || l.code} 첨삭답안 다운로드`} title="첨삭답안 다운로드"><svg viewBox="0 0 24 24" fill="currentColor" fillRule="evenodd" aria-hidden="true"><path d="M5 3h11.200L21 7.800V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM7.500 5v4.500h7.500V5h-2v3h-2.200V5zM7 13v6h10v-6z" /></svg></a> : l.how === '실강' && (ask ? <span className="lost" role="img" aria-label="첨삭답안 파일이 연결되지 않음" title="첨삭답안 파일이 아직 연결되지 않았습니다"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M9.500 9.500a2.500 2.500 0 1 1 3.600 2.300c-.700.400-1.100.900-1.100 1.700" /><path d="M12 16.500v.010" /></svg></span> : <span className="note">–</span>)}</td></tr>)}</tbody></table></div>
       {!lines.length && <p className="note none">찾는 아이디가 없습니다.</p>}
     </section>
   );

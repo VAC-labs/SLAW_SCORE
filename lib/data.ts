@@ -1,9 +1,9 @@
-import { COURSES, answersOpen, buildBest, buildSheet, buildTrend, failTalk, matchAnswers, pickBest, type BestRow, type Point, type Question, type Row, type Setting, type Sheet } from './core.ts';
+import { COURSES, answersOpen, answersUntil, buildBest, buildSheet, buildTrend, failTalk, matchAnswers, pickBest, type BestRow, type Point, type Question, type Row, type Setting, type Sheet } from './core.ts';
 import { listAnswers, listBest, loadQuestions, loadScores } from './google.ts';
 import { SCHEDULE } from './schedule.ts';
 
 export type MenuCourse = { key: string; name: string; weeks: { week: number; scored: boolean }[] };
-export type WeekView = { sheet: Sheet | null; best: { rows: BestRow[]; talk: string } | null; failTalk: string };
+export type WeekView = { sheet: Sheet | null; best: { rows: BestRow[]; talk: string; onTime: boolean } | null; failTalk: string; answers: { until: string; open: boolean; ready: boolean } | null };
 export type Trend = { key: string; name: string; points: Point[]; questions: Question[] | null };
 
 const best = async (s: Setting) => pickBest((await listBest()).filter((f) => f.course === s.course && f.week === s.week));
@@ -16,7 +16,7 @@ async function scored(course: string) {
   const { weeks: scores } = await loadScores();
   return SCHEDULE.filter((s) => s.course === course && s.score).flatMap((s) => {
     const rows = scores.get(`${course}-${s.week}`);
-    return rows?.length ? [{ week: s.week, points: s.points, rows, answers: s.answers }] : [];
+    return rows?.length ? [{ week: s.week, points: s.points, rows, answers: s.answers, onTime: s.onTime }] : [];
   });
 }
 
@@ -31,11 +31,11 @@ export async function loadWeek(course: string, week: number): Promise<WeekView |
   const s = SCHEDULE.find((x) => x.course === course && x.week === week);
   if (!s) return null;
   const weeks = await scored(course), now = weeks.find((w) => w.week === week);
-  if (!now) return { sheet: null, best: null, failTalk: '' };
+  if (!now) return { sheet: null, best: null, failTalk: '', answers: null };
   // 드라이브를 읽지 못해도 누가 최고답안인지는 보여준다.
   const [files, answers] = await Promise.all([quiet(best(s)), answersOpen(s.answers) ? quiet(listAnswers()) : null]);
   const mine = matchAnswers(answers?.get(`${course}-${week}`) ?? [], offline(now.rows)), rows = now.rows.map((r) => ({ ...r, file: mine.get(r)?.id }));
-  return { sheet: buildSheet(rows, now.points), best: buildBest(weeks, week, files ?? []), failTalk: failTalk(COURSES.find((c) => c.key === course)!.name, weeks, week) };
+  return { sheet: buildSheet(rows, now.points), best: { ...buildBest(weeks, week, files ?? []), onTime: !!s.onTime }, answers: s.answers ? { until: answersUntil(s.answers), open: answersOpen(s.answers), ready: !!answers } : null, failTalk: failTalk(COURSES.find((c) => c.key === course)!.name, weeks, week) };
 }
 
 /** 해당 아이디의 답안이 있는 과정만 돌려준다. questions 가 null 이면 문제DB를 읽지 못한 것이다. */

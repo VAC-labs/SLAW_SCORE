@@ -58,7 +58,7 @@ table{width:100%;border-collapse:collapse}
 .list{white-space:nowrap;text-align:center;min-width:760px;font-size:15px}.list th{font-size:14px;font-weight:600;color:var(--text);height:38px;padding:0 8px;border-bottom:1px solid var(--line)}.list td{height:38px;padding:0 8px;border-bottom:1px solid var(--line)}.list .id{text-align:left;overflow-wrap:anywhere}
 .list .ans{padding:0}.ans a{display:flex;align-items:center;justify-content:center;height:37px;min-width:44px;color:var(--blue)}.ans a:hover{opacity:.7}.ans svg{width:23px;height:23px}
 .lost{display:flex;align-items:center;justify-content:center;height:37px;color:var(--text)}.lost svg{width:22px;height:22px}
-.tip{margin:10px 0 12px;padding:11px 14px;border-radius:12px;background:var(--fill);color:var(--text);font-size:14px;line-height:1.5;word-break:keep-all}.tip b{color:var(--ink);font-weight:650}
+.lh~.talk{margin:14px 0}
 .list .first td{background:var(--tint)}.list td.low,.list .first td.low{background:var(--warn);color:var(--red)}
 .find{display:flex;gap:8px;width:min(100%,380px)}.find button{flex:none;height:44px;padding:0 20px;border-radius:12px;background:#0068dc;color:#fff;font-weight:700}.find input{flex:1;background:var(--card);border:1px solid var(--line)}
 .ins{align-items:center;margin-bottom:16px}

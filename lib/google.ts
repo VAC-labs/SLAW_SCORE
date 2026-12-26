@@ -47,7 +47,7 @@ export const loadScores = cached(60_000, async () => {
   return { weeks: out, roster };
 });
 
-export type DriveFile = { id: string; item: string; course: string; week: number; label: string; code: string; saveAs: string };
+export type DriveFile = { id: string; item: string; course: string; week: number; label: string; code: string; saveAs: string; time: string };
 const DRIVE = 'https://www.googleapis.com/drive/v3/files';
 
 const scoreFile = cached(60 * 60_000, async () => {
@@ -74,12 +74,12 @@ export const listBest = cached(5 * 60_000, async (): Promise<DriveFile[]> => {
   const out: DriveFile[] = [];
   let page = '';
   do {
-    const q = new URLSearchParams({ q: `name contains '최고답안' and mimeType = 'application/pdf' and ${mine}`, fields: 'nextPageToken,files(id,name)', pageSize: '200' });
+    const q = new URLSearchParams({ q: `name contains '최고답안' and mimeType = 'application/pdf' and ${mine}`, fields: 'nextPageToken,files(id,name,createdTime)', pageSize: '200' });
     if (page) q.set('pageToken', page);
-    const j = await json<{ files: { id: string; name: string }[]; nextPageToken?: string }>('구글드라이브', `${DRIVE}?${q}`);
+    const j = await json<{ files: { id: string; name: string; createdTime: string }[]; nextPageToken?: string }>('구글드라이브', `${DRIVE}?${q}`);
     for (const f of j.files) {
       const p = parseBestAnswer(f.name);
-      if (p) out.push({ ...p, item: f.id, id: mac('file', f.id).slice(0, 16) });
+      if (p) out.push({ ...p, time: f.createdTime, item: f.id, id: mac('file', f.id).slice(0, 16) });
     }
     page = j.nextPageToken ?? '';
   } while (page);

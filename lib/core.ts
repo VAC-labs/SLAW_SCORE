@@ -27,7 +27,7 @@ function table(grid: Grid, need: string[]) {
   return { head, col: (n: string) => head.indexOf(key(n)), rows: grid.slice(at + 1) };
 }
 
-export type Setting = { course: Course['key']; week: number; points: number[]; score: boolean };
+export type Setting = { course: Course['key']; week: number; points: number[]; score: boolean; answers?: string };
 export type Row = { id: string; code: string; how: string; total: number; q: number[] };
 
 /** 주차 시트. 총점이 0보다 큰 행만 채점된 답안으로 본다. 열 순서는 시트마다 달라 머리글로 찾는다. */
@@ -128,11 +128,15 @@ export function parseBestAnswer(name: string): { course: string; week: number; l
   return { course: course.key, week: +m[2], code, label: sub ? `최고답안 (${sub})` : '최고답안', saveAs: `[${course.name}] ${m[2]}주차(최고답안${sub ? `_${sub}` : ''}).pdf` };
 }
 
-/** 전체, 실강 순으로 최대 2개. */
-export function pickBest<T extends { label: string }>(files: T[]): T[] {
+/** 전체, 실강 순으로 최대 2개. 이름이 같은 파일이 여럿이면 가장 최근에 올린 것만 쓴다. */
+export function pickBest<T extends { label: string; time?: string }>(files: T[]): T[] {
   const order = (l: string) => (l.includes('실강') ? 1 : 0);
-  return [...files].sort((a, b) => order(a.label) - order(b.label) || a.label.localeCompare(b.label, 'ko')).slice(0, 2);
+  const last = files.filter((f) => !files.some((x) => x !== f && x.label === f.label && (x.time ?? '') > (f.time ?? '')));
+  return last.sort((a, b) => order(a.label) - order(b.label) || a.label.localeCompare(b.label, 'ko')).slice(0, 2);
 }
+
+/** 첨삭답안은 게시일(한국 날짜)부터 2주 동안만 내려받을 수 있다. 14일째 되는 날까지 열어 둔다. */
+export const answersOpen = (posted: string | undefined, now = Date.now()) => !!posted && now < Date.parse(`${posted}T00:00:00+09:00`) + 15 * 86_400_000;
 
 export type AnswerFile = { id: string; name: string; time: string };
 /**

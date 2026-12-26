@@ -1,4 +1,4 @@
-import { COURSES, buildBest, buildSheet, buildTrend, failTalk, matchAnswers, pickBest, type BestRow, type Point, type Question, type Setting, type Sheet } from './core.ts';
+import { COURSES, answersOpen, buildBest, buildSheet, buildTrend, failTalk, matchAnswers, pickBest, type BestRow, type Point, type Question, type Row, type Setting, type Sheet } from './core.ts';
 import { listAnswers, listBest, loadQuestions, loadScores } from './google.ts';
 import { SCHEDULE } from './schedule.ts';
 
@@ -7,6 +7,8 @@ export type WeekView = { sheet: Sheet | null; best: { rows: BestRow[]; talk: str
 export type Trend = { key: string; name: string; points: Point[]; questions: Question[] | null };
 
 const best = async (s: Setting) => pickBest((await listBest()).filter((f) => f.course === s.course && f.week === s.week));
+/** 첨삭답안은 실강 답안만 내려받게 한다. */
+const offline = (rows: Row[]) => rows.filter((r) => r.how === '실강');
 const quiet = <T,>(p: Promise<T>) => p.catch((e) => { console.error(e); return null; });
 
 /** 성적을 공개한 주차 가운데 채점된 답안이 있는 것만. */
@@ -14,7 +16,7 @@ async function scored(course: string) {
   const { weeks: scores } = await loadScores();
   return SCHEDULE.filter((s) => s.course === course && s.score).flatMap((s) => {
     const rows = scores.get(`${course}-${s.week}`);
-    return rows?.length ? [{ week: s.week, points: s.points, rows }] : [];
+    return rows?.length ? [{ week: s.week, points: s.points, rows, answers: s.answers }] : [];
   });
 }
 
@@ -31,8 +33,8 @@ export async function loadWeek(course: string, week: number): Promise<WeekView |
   const weeks = await scored(course), now = weeks.find((w) => w.week === week);
   if (!now) return { sheet: null, best: null, failTalk: '' };
   // 드라이브를 읽지 못해도 누가 최고답안인지는 보여준다.
-  const [files, answers] = await Promise.all([quiet(best(s)), quiet(listAnswers())]);
-  const mine = matchAnswers(answers?.get(`${course}-${week}`) ?? [], now.rows), rows = now.rows.map((r) => ({ ...r, file: mine.get(r)?.id }));
+  const [files, answers] = await Promise.all([quiet(best(s)), answersOpen(s.answers) ? quiet(listAnswers()) : null]);
+  const mine = matchAnswers(answers?.get(`${course}-${week}`) ?? [], offline(now.rows)), rows = now.rows.map((r) => ({ ...r, file: mine.get(r)?.id }));
   return { sheet: buildSheet(rows, now.points), best: buildBest(weeks, week, files ?? []), failTalk: failTalk(COURSES.find((c) => c.key === course)!.name, weeks, week) };
 }
 
@@ -46,12 +48,12 @@ export async function loadTrends(query: string): Promise<Trend[]> {
   });
 }
 
-/** 성적을 공개한 주차의 최고답안(최대 2개)이거나 성적표에 연결된 첨삭답안일 때만 파일을 돌려준다. */
+/** 성적을 공개한 주차의 최고답안(최대 2개)이거나 게시 기간 안의 실강 첨삭답안일 때만 파일을 돌려준다. */
 export async function findFile(id: string): Promise<{ item: string; saveAs: string } | null> {
   for (const [k, files] of (await quiet(listAnswers())) ?? []) {
     if (!files.some((x) => x.id === id)) continue;
     const [course, week] = k.split('-'), now = (await scored(course)).find((w) => w.week === +week);
-    const hit = now && [...matchAnswers(files, now.rows)].find(([, x]) => x.id === id);
+    const hit = now && answersOpen(now.answers) && [...matchAnswers(files, offline(now.rows))].find(([, x]) => x.id === id);
     return hit ? { item: hit[1].item, saveAs: `[${COURSES.find((c) => c.key === course)!.name}] ${week}주차(첨삭답안_${hit[0].code || hit[0].id}).pdf` } : null;
   }
   const f = (await listBest()).find((x) => x.id === id);
@@ -59,13 +61,13 @@ export async function findFile(id: string): Promise<{ item: string; saveAs: stri
   return s && (await best(s)).some((x) => x.id === id) ? f : null;
 }
 
-/** 점검용. 주차별로 성적표의 실강 답안 가운데 첨삭답안이 연결된 수와, 짝을 찾지 못한 파일 수. */
+/** 점검용. 게시 중인 주차별로 성적표의 실강 답안 가운데 첨삭답안이 연결된 수와, 짝을 찾지 못한 파일 수. */
 export async function countAnswers(): Promise<string> {
   const all = await listAnswers(), out: string[] = [];
-  for (const c of COURSES) for (const w of await scored(c.key)) {
-    const files = (all.get(`${c.key}-${w.week}`) ?? []).filter((f) => !f.name.normalize('NFC').includes('최고답안')), m = matchAnswers(files, w.rows);
+  for (const c of COURSES) for (const w of (await scored(c.key)).filter((x) => answersOpen(x.answers))) {
+    const files = (all.get(`${c.key}-${w.week}`) ?? []).filter((f) => !f.name.normalize('NFC').includes('최고답안')), m = matchAnswers(files, offline(w.rows));
     const off = w.rows.filter((r) => r.how === '실강');
-    out.push(`${c.name} ${w.week}주차 실강 ${off.filter((r) => m.has(r)).length}/${off.length}, 온라인 ${w.rows.filter((r) => r.how !== '실강' && m.has(r)).length}, 남은 파일 ${files.length - m.size}`);
+    out.push(`${c.name} ${w.week}주차 (${w.answers} 게시) 실강 ${m.size}/${off.length}, 남은 파일 ${files.length - m.size}`);
   }
   return out.join(' | ');
 }

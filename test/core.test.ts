@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { buildBest, buildSheet, buildTrend, code6, failTalk, failed, matchAnswers, parseRoster, parseBestAnswer, pickBest, parseQuestions, parseScores, type Row } from '../lib/core.ts';
+import { answersOpen, buildBest, buildSheet, buildTrend, code6, failTalk, failed, matchAnswers, parseRoster, parseBestAnswer, pickBest, parseQuestions, parseScores, type Row } from '../lib/core.ts';
 import { SCHEDULE } from '../lib/schedule.ts';
 
 const row = (id: string, code: string, total: number, how = '온라인'): Row => ({ id, code, how, total, q: [total] });
@@ -52,6 +52,11 @@ test('추이: 한 아이디에 고유번호가 둘이면 고유번호로 잇지 
   const w = [{ week: 1, points: [], rows: [row('kim', '111111', 5)] }, { week: 2, points: [], rows: [row('kim', '222222', 6)] }, { week: 3, points: [], rows: [row('', '111111', 7)] }];
   assert.deepEqual(buildTrend(w, 'kim').map((p) => p.me), [5, 6, null]);
 });
+test('첨삭답안: 게시일부터 2주가 지나면 닫는다', () => {
+  const at = (s: string) => answersOpen('2026-12-26', Date.parse(s));
+  assert.deepEqual([at('2026-12-26T09:00+09:00'), at('2027-01-09T23:59+09:00'), at('2027-01-10T00:00+09:00'), answersOpen(undefined)], [true, true, false, false]);
+  for (const s of SCHEDULE) if (s.answers) assert.ok(s.score && /^\d{4}-\d\d-\d\d$/.test(s.answers) && !Number.isNaN(Date.parse(s.answers)), `${s.course}-${s.week}`);
+});
 test('첨삭답안: 파일명의 고유번호·아이디로 줄과 잇는다', () => {
   const rows = [row('kim', '188019', 1, '실강'), row('', '059338', 2, '실강'), row('1234@na', '', 3), row('', '207582', 4, '실강'), row('이메일 1', '', 5)];
   const f = (name: string, time = '1') => ({ id: name, name, time });
@@ -67,6 +72,7 @@ test('최고답안: 고유번호를 지우고 다른 파일은 받지 않는다'
 });
 test('최고답안은 전체, 실강 순으로 최대 2개', () => {
   assert.deepEqual(pickBest(['최고답안 (실강)', '최고답안 (전체2)', '최고답안 (전체1)'].map((label) => ({ label }))).map((x) => x.label), ['최고답안 (전체1)', '최고답안 (전체2)']);
+  assert.deepEqual(pickBest([{ label: 'a', time: '1' }, { label: 'a', time: '2' }, { label: 'b 실강', time: '1' }]), [{ label: 'a', time: '2' }, { label: 'b 실강', time: '1' }]);
   assert.deepEqual(pickBest(['최고답안 (실강)', '최고답안 (전체)'].map((label) => ({ label }))).map((x) => x.label), ['최고답안 (전체)', '최고답안 (실강)']);
 });
 test('최고답안 말풍선: 그 주차까지의 1등 횟수, 공동 1등', () => {

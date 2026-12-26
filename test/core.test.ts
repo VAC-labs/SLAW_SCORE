@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { buildBest, buildSheet, buildTrend, code6, failTalk, failed, parseRoster, parseBestAnswer, pickBest, parseQuestions, parseScores, type Row } from '../lib/core.ts';
+import { buildBest, buildSheet, buildTrend, code6, failTalk, failed, matchAnswers, parseRoster, parseBestAnswer, pickBest, parseQuestions, parseScores, type Row } from '../lib/core.ts';
 import { SCHEDULE } from '../lib/schedule.ts';
 
 const row = (id: string, code: string, total: number, how = '온라인'): Row => ({ id, code, how, total, q: [total] });
@@ -51,6 +51,14 @@ test('추이: 과락 문제를 세고 0점은 뺀다', () => {
 test('추이: 한 아이디에 고유번호가 둘이면 고유번호로 잇지 않는다', () => {
   const w = [{ week: 1, points: [], rows: [row('kim', '111111', 5)] }, { week: 2, points: [], rows: [row('kim', '222222', 6)] }, { week: 3, points: [], rows: [row('', '111111', 7)] }];
   assert.deepEqual(buildTrend(w, 'kim').map((p) => p.me), [5, 6, null]);
+});
+test('첨삭답안: 파일명의 고유번호·아이디로 줄과 잇는다', () => {
+  const rows = [row('kim', '188019', 1, '실강'), row('', '059338', 2, '실강'), row('1234@na', '', 3), row('', '207582', 4, '실강'), row('이메일 1', '', 5)];
+  const f = (name: string, time = '1') => ({ id: name, name, time });
+  const got = (names: ReturnType<typeof f>[]) => { const m = matchAnswers(names, rows); return rows.map((r) => m.get(r)?.name ?? null); };
+  assert.deepEqual(got([f('GS 1기 10주차_188019.pdf'), f('059338 2.pdf'), f('문제풀이 총론 3주차_1234@na_첨삭완료.pdf'), f('[GS 1기] 9주차(최고답안_실강_207582).pdf'), f('이메일 1.pdf')]), ['GS 1기 10주차_188019.pdf', '059338 2.pdf', '문제풀이 총론 3주차_1234@na_첨삭완료.pdf', null, null]);
+  assert.deepEqual(got([f('188019.pdf', '9'), f('188019_첨삭완료.pdf', '1'), f('059338.pdf', '1'), f('059338 2.pdf', '2')]).slice(0, 2), ['188019_첨삭완료.pdf', '059338 2.pdf']);
+  assert.deepEqual(got([f('8019.pdf'), f('007582.pdf'), f('201582 2.pdf')]), ['8019.pdf', null, null, '007582.pdf', null]);
 });
 test('최고답안: 고유번호를 지우고 다른 파일은 받지 않는다', () => {
   assert.deepEqual(parseBestAnswer('[GS 1기] 9주차(최고답안_실강_123456).pdf'), { course: 'gs1', week: 9, code: '123456', label: '최고답안 (실강)', saveAs: '[GS 1기] 9주차(최고답안_실강).pdf' });

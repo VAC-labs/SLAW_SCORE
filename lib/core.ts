@@ -55,7 +55,7 @@ export function parseRoster(grid: Grid): Pair[] {
 }
 
 export type Stat = { no: number; max: number; top: number; avg: number; fail: number | null };
-export type Line = Row & { rank: number; first: boolean };
+export type Line = Row & { rank: number; first: boolean; file?: string };
 export type Sheet = { n: number; online: number; offline: number; stats: Stat[]; total: Stat; lines: Line[]; hist: { lo: number; step: number; bins: number[] } };
 
 const mean = (a: number[]) => a.reduce((x, y) => x + y, 0) / (a.length || 1);
@@ -132,6 +132,26 @@ export function parseBestAnswer(name: string): { course: string; week: number; l
 export function pickBest<T extends { label: string }>(files: T[]): T[] {
   const order = (l: string) => (l.includes('실강') ? 1 : 0);
   return [...files].sort((a, b) => order(a.label) - order(b.label) || a.label.localeCompare(b.label, 'ko')).slice(0, 2);
+}
+
+export type AnswerFile = { id: string; name: string; time: string };
+/**
+ * 주차 폴더의 첨삭답안 파일을 성적표의 줄과 잇는다. 파일명은 첨삭자마다 달라("GS 1기 9주차_123456", "123456 2", "123456_첨삭완료")
+ * 그 안의 고유번호나 아이디만 본다. 뒤 네 자리만 적힌 파일은 그 주차에 맞는 학생이 한 명일 때만 잇는다.
+ */
+export function matchAnswers<T extends AnswerFile>(files: T[], rows: Row[]): Map<Row, T> {
+  const out = new Map<Row, T>(), done = (f: T) => (f.name.normalize('NFC').includes('첨삭완료') ? 1 : 0);
+  // 같은 학생의 파일이 여럿이면 "첨삭완료"가 적힌 것, 그다음 최근에 고친 것을 쓴다.
+  for (const f of [...files].sort((a, b) => done(b) - done(a) || b.time.localeCompare(a.time))) {
+    const name = normId(f.name).replace(/\.pdf$/, '');
+    if (name.includes('최고답안')) continue;
+    const words = name.split(/[\s_()[\]]+/), code = /(?<!\d)\d{6}(?!\d)/.exec(words.filter((w) => !w.includes('@')).join(' '))?.[0] ?? '';
+    const tail = code ? (code.startsWith('00') ? code.slice(2) : '') : (words.find((w) => /^\d{4}$/.test(w)) ?? '');
+    let hit = rows.filter((r) => (code && r.code === code) || (r.id && !normId(r.id).startsWith('이메일') && words.includes(normId(r.id))));
+    if (!hit.length && tail) hit = rows.filter((r) => r.code.length === 6 && r.code.endsWith(tail));
+    if (hit.length === 1 && !out.has(hit[0])) out.set(hit[0], f);
+  }
+  return out;
 }
 
 export type BestRow = { kind: '전체' | '실강'; who: string; file: string | null };

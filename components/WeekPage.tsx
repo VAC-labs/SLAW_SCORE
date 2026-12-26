@@ -71,8 +71,8 @@ function List({ s, q, setQ, toChart }: { s: Sheet; q: string; setQ: (v: string) 
     <section className="card full"><div className="lh"><h2>전체 성적</h2><input type="search" aria-label="아이디 또는 고유번호 찾기" placeholder="아이디 찾기" value={q} onChange={(e) => setQ(e.target.value)} /></div>
       {pick(s.lines, q) && <button className="go" onClick={toChart}>점수 분포에서 위치 보기</button>}
       <p className="key"><span className="k1">전체 1등, 실강 1등</span><span className="k2">과락(배점의 40% 미만)</span></p>
-      <div className="scroll"><table className="list num"><thead><tr><th>번호</th><th className="id">아이디</th><th>고유번호</th><th>제출방법</th>{s.stats.map((c) => <th key={c.no}>문제{c.no}</th>)}<th>합계</th><th>석차</th></tr></thead>
-        <tbody>{lines.map((l) => <tr key={l.no} className={l.first ? 'first' : undefined}><td>{l.no}</td><td className="id">{l.id}</td><td>{l.code}</td><td>{l.how}</td>{l.q.map((v, i) => <td key={i} className={low(v, s.stats[i].max)}>{f1(v)}</td>)}<td className={low(l.total, s.total.max)}><b>{f1(l.total)}</b></td><td>{l.rank}</td></tr>)}</tbody></table></div>
+      <div className="scroll"><table className="list num"><thead><tr><th>번호</th><th className="id">아이디</th><th>고유번호</th><th>제출방법</th>{s.stats.map((c) => <th key={c.no}>문제{c.no}</th>)}<th>합계</th><th>석차</th><th>첨삭답안</th></tr></thead>
+        <tbody>{lines.map((l) => <tr key={l.no} className={l.first ? 'first' : undefined}><td>{l.no}</td><td className="id">{l.id}</td><td>{l.code}</td><td>{l.how}</td>{l.q.map((v, i) => <td key={i} className={low(v, s.stats[i].max)}>{f1(v)}</td>)}<td className={low(l.total, s.total.max)}><b>{f1(l.total)}</b></td><td>{l.rank}</td><td className="ans">{l.file ? <a href={`/api/file?id=${l.file}`} download aria-label={`${l.id || l.code} 첨삭답안 다운로드`} title="첨삭답안 다운로드"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.800" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M10 3v9.500M6 9l4 4 4-4M3.500 16.500h13" /></svg></a> : <span className="note">–</span>}</td></tr>)}</tbody></table></div>
       {!lines.length && <p className="note none">찾는 아이디가 없습니다.</p>}
     </section>
   );

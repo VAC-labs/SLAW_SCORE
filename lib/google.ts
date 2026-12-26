@@ -1,5 +1,5 @@
 import { createSign } from 'node:crypto';
-import { COURSES, parseBestAnswer, parseQuestions, parseRoster, parseScores, type Grid, type Pair, type Row } from './core.ts';
+import { COURSES, parseBestAnswer, parseQuestions, parseRoster, parseScores, type AnswerFile, type Grid, type Pair, type Row } from './core.ts';
 import { mac } from './crypto.ts';
 import { SCHEDULE } from './schedule.ts';
 import { cached, env, ext } from './http.ts';
@@ -83,6 +83,40 @@ export const listBest = cached(5 * 60_000, async (): Promise<DriveFile[]> => {
     }
     page = j.nextPageToken ?? '';
   } while (page);
+  return out;
+});
+/** "[과정] 첨삭답안" 폴더 아래 "N주차" 폴더에 바로 들어 있는 PDF. 그 안의 하위 폴더(첨삭 전 원본)는 읽지 않는다. */
+export const listAnswers = cached(5 * 60_000, async () => {
+  const { mine } = await scoreFile(), FOLDER = "mimeType = 'application/vnd.google-apps.folder'";
+  type F = { id: string; name: string; modifiedTime: string; parents?: string[] };
+  const list = async (query: string) => {
+    const out: F[] = [];
+    let page = '';
+    do {
+      const q = new URLSearchParams({ q: query, fields: 'nextPageToken,files(id,name,modifiedTime,parents)', pageSize: '1000' });
+      if (page) q.set('pageToken', page);
+      const j = await json<{ files: F[]; nextPageToken?: string }>('구글드라이브', `${DRIVE}?${q}`);
+      out.push(...j.files);
+      page = j.nextPageToken ?? '';
+    } while (page);
+    return out;
+  };
+  const inside = (ids: string[]) => `(${ids.map((i) => `'${i}' in parents`).join(' or ')}) and trashed = false`;
+  const roots = new Map<string, string>(), weeks = new Map<string, string>(), out = new Map<string, (AnswerFile & { item: string })[]>();
+  for (const f of await list(`name contains '첨삭답안' and ${FOLDER} and ${mine}`)) {
+    const c = COURSES.find((x) => f.name.normalize('NFC').trim().startsWith(`[${x.name}]`));
+    if (c) roots.set(f.id, c.key);
+  }
+  if (!roots.size) return out;
+  for (const f of await list(`${inside([...roots.keys()])} and ${FOLDER}`)) {
+    const w = /^(\d+)주차$/.exec(f.name.normalize('NFC').trim()), c = roots.get(f.parents?.[0] ?? '');
+    if (w && c) weeks.set(f.id, `${c}-${+w[1]}`);
+  }
+  if (!weeks.size) return out;
+  for (const f of await list(`${inside([...weeks.keys()])} and mimeType = 'application/pdf'`)) {
+    const k = weeks.get(f.parents?.[0] ?? '');
+    if (k) out.set(k, [...(out.get(k) ?? []), { id: mac('answer', f.id).slice(0, 16), item: f.id, name: f.name, time: f.modifiedTime }]);
+  }
   return out;
 });
 export const download = (item: string) => call(`${DRIVE}/${encodeURIComponent(item)}?alt=media`);

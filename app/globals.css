@@ -55,7 +55,8 @@ table{width:100%;border-collapse:collapse}
 .lh{display:flex;justify-content:space-between;align-items:center;gap:12px}.lh input,.find input{background:var(--fill);border:0;border-radius:12px;height:44px;padding:0 14px;font-size:16px;width:220px}
 ::placeholder{color:var(--text);opacity:1}
 .key{display:flex;flex-wrap:wrap;gap:6px 16px;margin:10px 0;font-size:14px;color:var(--text)}.key span::before{content:"";display:inline-block;width:14px;height:14px;border-radius:4px;margin-right:6px;vertical-align:-2px;background:var(--tint)}.key .k2::before{background:var(--warn)}
-.list{white-space:nowrap;text-align:center;min-width:680px;font-size:15px}.list th{font-size:14px;font-weight:600;color:var(--text);height:38px;padding:0 8px;border-bottom:1px solid var(--line)}.list td{height:38px;padding:0 8px;border-bottom:1px solid var(--line)}.list .id{text-align:left;overflow-wrap:anywhere}
+.list{white-space:nowrap;text-align:center;min-width:760px;font-size:15px}.list th{font-size:14px;font-weight:600;color:var(--text);height:38px;padding:0 8px;border-bottom:1px solid var(--line)}.list td{height:38px;padding:0 8px;border-bottom:1px solid var(--line)}.list .id{text-align:left;overflow-wrap:anywhere}
+.list .ans{padding:0}.ans a{display:flex;align-items:center;justify-content:center;height:37px;min-width:44px;color:var(--text)}.ans a:hover{color:var(--ink)}.ans svg{width:20px;height:20px}
 .list .first td{background:var(--tint)}.list td.low,.list .first td.low{background:var(--warn);color:var(--red)}
 .find{display:flex;gap:8px;width:min(100%,380px)}.find button{flex:none;height:44px;padding:0 20px;border-radius:12px;background:#0068dc;color:#fff;font-weight:700}.find input{flex:1;background:var(--card);border:1px solid var(--line)}
 .ins{align-items:center;margin-bottom:16px}

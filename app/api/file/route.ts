@@ -2,7 +2,7 @@ import { findFile } from '../../../lib/data.ts';
 import { download } from '../../../lib/google.ts';
 import { signedIn } from '../../../lib/session.ts';
 
-export const maxDuration = 60;
+export const maxDuration = 300; // 첨삭답안은 70MB가 넘는 것도 있다.
 
 export async function GET(req: Request) {
   try {

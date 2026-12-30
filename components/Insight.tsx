@@ -68,7 +68,8 @@ function Course({ t }: { t: Trend }) {
   const [open, setOpen] = useState(false);
   const hit = t.points.filter((p): p is Hit => p.me != null);
   if (!hit.length) return null;
-  const best = hit.reduce((a, b) => (b.me > a.me ? b : a)), first = hit.reduce((a, b) => (b.rank < a.rank ? b : a));
+  const ratio = (p: Hit) => p.me / (p.full || 1), mixed = new Set(t.points.map((p) => p.full)).size > 1; // 만점이 다른 주차가 있으면 득점률로 견준다.
+  const best = hit.reduce((a, b) => (ratio(b) > ratio(a) ? b : a)), first = hit.reduce((a, b) => (b.rank < a.rank ? b : a));
   const wide = Math.max(1, ...hit.map((p) => Math.abs(p.me - p.avg))), fails = failsOf(hit), asked = hit.reduce((a, p) => a + p.items.filter((q) => q.me > 0).length, 0); // 0점(안 푼 문제)은 세지 않는다.
   const ranks = hit.map((p) => p.rank), lo = Math.min(...ranks), hi = Math.max(...ranks), mine = hit.map((p) => p.me);
   return (
@@ -80,7 +81,7 @@ function Course({ t }: { t: Trend }) {
       <div className="card tile"><p>석차 분포</p><b>{lo === hi ? lo : `${lo}~${hi}`}<small>등</small></b>
         <div className="scale flat" aria-hidden="true">{hit.map((p) => <i key={p.week} className="soft" style={{ left: pct(p.n > 1 ? 1 - (p.rank - 1) / (p.n - 1) : 1) }} />)}</div><span className="ends"><span>마지막</span><span>1등</span></span></div>
       <div className="card tile"><p>최고 석차</p><b>{first.rank}<small>등 / {first.n}명</small></b><span className="note">{first.week}주차</span></div>
-      <div className="card tile"><p>최고 점수</p><b>{f1(best.me)}<small>점</small></b><span className="note">{best.week}주차</span></div>
+      <div className="card tile"><p>최고 점수</p><b>{f1(best.me)}<small>점</small></b><span className="note">{best.week}주차{mixed && ` (${best.full}점 만점)`}</span></div>
       <div className="card tile"><p>과락 문제</p><b>{asked ? fails.length : '–'}{asked > 0 && <small> / {asked}문제</small>}</b>
         {fails.length > 0 && <div className="foot"><span className="note">{fails.slice(0, 2).map((f) => `${f.week}주차 ${f.no}번`).join(', ')}{fails.length > 2 && ` 외 ${fails.length - 2}개`}</span><button className="pill" onClick={() => setOpen(true)}>자세히 보기</button></div>}</div>
       </div></div>
@@ -112,12 +113,14 @@ function Line({ d }: { d: Point[] }) {
   const full = Math.max(...d.map((p) => p.full)), F = full || Math.ceil(Math.max(...d.map((p) => Math.max(p.me ?? 0, p.avg))) / 10) * 10 + 10;
   const x = (i: number) => (d.length > 1 ? 52 + (i * (W - 80)) / (d.length - 1) : W / 2), y = (n: number) => H - 28 - (n / F) * (H - 46);
   const path = (v: (p: Point) => number | null) => { let up = true; return d.map((p, i) => { const n = v(p); if (n == null) { up = true; return ''; } const o = `${up ? 'M' : 'L'}${x(i)} ${y(n)}`; up = false; return o; }).join(''); };
+  // 과락 기준은 그 주차 만점의 40%라서, 만점이 다른 주차에서는 선이 계단처럼 바뀐다.
+  const limit = d.map((p, i) => `${i ? 'V' : 'M40 '}${y(p.full * PASS)}H${i < d.length - 1 ? (x(i) + x(i + 1)) / 2 : W - 8}`).join('');
   const lines = Array.from({ length: Math.floor(F / 10) + 1 }, (_, i) => i * 10);
   return (
     <svg ref={ref} className="trend" height={H} role="img" aria-label={d.map((p) => `${p.week}주차 ${p.me == null ? '없음' : f1(p.me)}`).join(', ')}>
       {W > 0 && <>
         {lines.map((g) => <g key={g}><path d={`M40 ${y(g)}H${W - 8}`} stroke="var(--line)" /><text x="34" y={y(g) + 4} textAnchor="end">{g}점</text></g>)}
-        {full > 0 && <path d={`M40 ${y(full * PASS)}H${W - 8}`} stroke="light-dark(#ff3b30,#ff453a)" strokeWidth="2" />}
+        {full > 0 && <path d={limit} fill="none" stroke="light-dark(#ff3b30,#ff453a)" strokeWidth="2" />}
         <path d={path((p) => p.avg)} fill="none" stroke="var(--mute)" strokeWidth="2.500" strokeDasharray="4 6" strokeLinecap="round" />
         <path d={path((p) => p.me)} fill="none" stroke="var(--blue)" strokeWidth="3.500" strokeLinejoin="round" strokeLinecap="round" />
         {d.map((p, i) => <g key={p.week}><text x={x(i)} y={H - 6} textAnchor="middle">{p.week}주</text>{p.me != null && <><circle cx={x(i)} cy={y(p.me)} r="5" fill="var(--blue)" stroke="var(--card)" strokeWidth="2" /><text className="v" x={x(i)} y={p.me < p.avg ? y(p.me) + 22 : y(p.me) - 12} textAnchor="middle">{f1(p.me)}</text></>}</g>)}

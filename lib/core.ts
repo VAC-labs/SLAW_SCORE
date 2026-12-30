@@ -43,7 +43,7 @@ export function parseScores(grid: Grid): Row[] {
     const id = code6(rawId) ? '' : text(rawId);
     // 자릿수가 틀린 고유번호는, 아이디도 없을 때만 적힌 그대로 보여준다(온라인 답안의 순번은 버린다).
     const code = code6(r[t.col('고유번호')]) || code6(rawId) || (id ? '' : text(r[t.col('고유번호')]));
-    return total > 0 && (id || code) ? [{ id, code, how: t.col('제출방법') < 0 ? '' : text(r[t.col('제출방법')]), total, q: qs.map(([, i]) => num(r[i])), ...(t.col('비고') >= 0 && key(r[t.col('비고')]).includes('시간외') && { late: true }) }] : [];
+    return total > 0 && (id || code) ? [{ id, code, how: t.col('제출방법') < 0 ? '' : text(r[t.col('제출방법')]), total, q: qs.map(([, i]) => num(r[i])), ...(t.col('비고') >= 0 && /시간외|이메일/.test(key(r[t.col('비고')])) && { late: true }) }] : [];
   });
 }
 
@@ -171,7 +171,9 @@ const nth = (n: number) => (n === 1 ? '처음' : `${n}번째`);
 /** 최고답안 줄(최대 2개)과 말풍선 문구. 선정 횟수는 그 주차까지 1등을 한 주차 수다. */
 export function buildBest(weeks: WeekRows[], week: number, files: { id: string; label: string; code: string }[]): { rows: BestRow[]; talk: string } {
   const now = weeks.find((w) => w.week === week)!, out: BestRow[] = [], say: string[] = [];
-  for (const kind of [now.onTime ? '온라인' : '전체', '실강'] as const) {
+  // onTime 인 주차에 실강이 온라인보다 높으면 첫 칸은 "전체"가 아니라 "온라인" 최고답안이다.
+  const [on, off0] = [tops(now, false), tops(now, true)], all = !now.onTime || !off0.length || (on[0]?.total ?? 0) >= off0[0].total;
+  for (const kind of [all ? '전체' : '온라인', '실강'] as const) {
     const off = kind === '실강', mine = files.filter((f) => f.label.includes('실강') === off);
     let best = tops(now, off);
     if (!best.length) continue;

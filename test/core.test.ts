@@ -11,7 +11,7 @@ test('고유번호의 앞자리 0을 복원하고 순번은 무시한다', () =>
 test('공개 일정: 주차가 겹치지 않고 배점 합이 과정과 맞는다', () => {
   const full: Record<string, number> = { gs1: 70, mc: 50 };
   assert.equal(new Set(SCHEDULE.map((s) => `${s.course}-${s.week}`)).size, SCHEDULE.length);
-  for (const s of SCHEDULE) if (full[s.course]) assert.equal(s.points.reduce((a, b) => a + b, 0), full[s.course], `${s.course}-${s.week}`);
+  for (const s of SCHEDULE) if (full[s.course]) assert.equal(s.points.reduce((a, b) => a + b, 0), s.course === 'mc' && s.week === 10 ? 70 : full[s.course], `${s.course}-${s.week}`);
 });
 test('성적 시트: 열 순서가 달라도 읽고 0점은 제외한다', () => {
   const r = parseScores([[], ['', 'GS 0-12 첨삭현황'], ['', '아이디', '고유번호', '제출방법', '첨삭자', '문제 1번', '문제 2번', '총점'], ['', 'a@ka', 3, '온라인', '갑', 10, 5.5, 15.5], ['', 12345, '', '실강', '갑', 1, 2, 3], ['', 'b', '', '온라인', '갑', 0, 0, 0]]);
@@ -55,6 +55,7 @@ test('추이: 한 아이디에 고유번호가 둘이면 고유번호로 잇지 
 test('최고답안: onTime 주차는 시간 외 제출을 빼고 온라인·실강에서 뽑는다', () => {
   const g = parseScores([['아이디', '고유번호', '제출방법', '문제1번', '총점', '비고'], ['late', '', '온라인', 9, 9, '시간 외 제출'], ['lch', '', '온라인', 7, 7, ''], ['', '188019', '실강', 8, 8, '']]);
   assert.deepEqual(g.map((r) => !!r.late), [true, false, false]);
+  assert.deepEqual(buildBest([{ week: 1, rows: g.map((r) => (r.id === 'lch' ? { ...r, total: 8.5 } : r)), onTime: true }], 1, []).rows.map((r) => [r.kind, r.who]), [['전체', 'lch'], ['실강', '188019']]);
   const who = (onTime: boolean) => buildBest([{ week: 1, rows: g, onTime }], 1, []).rows.map((r) => [r.kind, r.who]);
   assert.deepEqual([who(true), who(false)], [[['온라인', 'lch'], ['실강', '188019']], [['전체', 'late'], ['실강', '188019']]]);
 });
